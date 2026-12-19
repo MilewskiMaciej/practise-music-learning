@@ -276,6 +276,12 @@ export default function ContactPage({ currentUser, onBackToHome }) {
   }, [activeThread.length, selectedPeerId, isPeerTyping]);
 
   const openCallPopup = (url) => {
+    // On mobile screens, navigate in the same tab so mobile browsers don't block popups or freeze camera
+    if (window.innerWidth < 768) {
+      window.location.href = url;
+      return;
+    }
+
     const width = 1100;
     const height = 740;
     const left = Math.max(0, Math.round((window.screen.width - width) / 2));
@@ -286,7 +292,8 @@ export default function ContactPage({ currentUser, onBackToHome }) {
       `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=no`
     );
     if (!win) {
-      setError('Przeglądarka zablokowała wyskakujące okno rozmowy. Zezwól na pop-upy dla tej strony.');
+      // Fallback if popup blocked
+      window.location.href = url;
     } else {
       win.focus();
     }

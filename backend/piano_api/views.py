@@ -4,18 +4,20 @@ import string
 import json
 import time
 import uuid
-from datetime import date as dt_date, datetime as dt_datetime
+from datetime import date as dt_date, datetime as dt_datetime, timedelta
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.http import JsonResponse, HttpResponse, FileResponse
 from django.db.models import Q
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from .models import UserProfile, StudyMaterial, ConsultationBooking, DirectMessage
+from .models import UserProfile, StudyMaterial, ConsultationBooking, DirectMessage, CallSession
 
 
 class RegisterView(APIView):
@@ -569,22 +571,34 @@ class TypingStatusView(APIView):
         return Response({'status': 'ok'}, status=status.HTTP_200_OK)
 
 
-# ==================== WebRTC Audio / Video Calls ====================
+# ==================== WebRTC Audio / Video Calls (DB-backed) ====================
 
-CALL_SESSIONS = {}
+def serialize_call(session):
+    return {
+        'call_id': session.call_id,
+        'caller_id': session.caller.id,
+        'caller_name': session.caller.username,
+        'callee_id': session.callee.id,
+        'callee_name': session.callee.username,
+        'call_type': session.call_type,
+        'status': session.status,
+        'offer': session.offer,
+        'answer': session.answer,
+        'caller_candidates': session.caller_candidates or [],
+        'callee_candidates': session.callee_candidates or [],
+        'updated_at': session.updated_at.timestamp() if session.updated_at else time.time(),
+    }
 
 
 def prune_old_calls():
-    now = time.time()
-    to_remove = []
-    for cid, c in CALL_SESSIONS.items():
-        age = now - c.get('updated_at', now)
-        if c['status'] in ('ended', 'rejected') and age > 15:
-            to_remove.append(cid)
-        elif age > 3600:
-            to_remove.append(cid)
-    for cid in to_remove:
-        CALL_SESSIONS.pop(cid, None)
+    now = timezone.now()
+    CallSession.objects.filter(
+        status__in=['ended', 'rejected'],
+        updated_at__lt=now - timedelta(seconds=30),
+    ).delete()
+    CallSession.objects.filter(
+        updated_at__lt=now - timedelta(hours=2),
+    ).delete()
 
 
 class StartCallView(APIView):
@@ -593,9 +607,7 @@ class StartCallView(APIView):
     def post(self, request):
         prune_old_calls()
         caller_id = request.data.get('caller_id')
-        caller_name = (request.data.get('caller_name') or '').strip()
         callee_id = request.data.get('callee_id')
-        callee_name = (request.data.get('callee_name') or '').strip()
         call_type = request.data.get('call_type', 'audio')
         offer = request.data.get('offer')
 
@@ -608,32 +620,33 @@ class StartCallView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # End any previous active/ringing calls involving caller or callee
-        for c in CALL_SESSIONS.values():
-            if c['status'] in ('ringing', 'active') and (
-                c['caller_id'] in (int(caller_id), int(callee_id))
-                or c['callee_id'] in (int(caller_id), int(callee_id))
-            ):
-                c['status'] = 'ended'
-                c['updated_at'] = time.time()
+        caller = User.objects.filter(id=caller_id).first()
+        callee = User.objects.filter(id=callee_id).first()
+        if not caller or not callee:
+            return Response(
+                {'error': 'Nie znaleziono użytkownika.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
-        call_id = str(uuid.uuid4())
-        session = {
-            'call_id': call_id,
-            'caller_id': int(caller_id),
-            'caller_name': caller_name or 'Użytkownik',
-            'callee_id': int(callee_id),
-            'callee_name': callee_name or 'Rozmówca',
-            'call_type': call_type,
-            'status': 'ringing',
-            'offer': offer,
-            'answer': None,
-            'caller_candidates': [],
-            'callee_candidates': [],
-            'updated_at': time.time(),
-        }
-        CALL_SESSIONS[call_id] = session
-        return Response(session, status=status.HTTP_201_CREATED)
+        # End any previous active/ringing calls involving caller or callee
+        CallSession.objects.filter(
+            status__in=['ringing', 'active']
+        ).filter(
+            Q(caller=caller) | Q(callee=caller) | Q(caller=callee) | Q(callee=callee)
+        ).update(status='ended', updated_at=timezone.now())
+
+        session = CallSession.objects.create(
+            call_id=str(uuid.uuid4()),
+            caller=caller,
+            callee=callee,
+            call_type=call_type,
+            status='ringing',
+            offer=offer,
+            answer=None,
+            caller_candidates=[],
+            callee_candidates=[],
+        )
+        return Response(serialize_call(session), status=status.HTTP_201_CREATED)
 
 
 class ActiveCallView(APIView):
@@ -644,56 +657,67 @@ class ActiveCallView(APIView):
         user_id = (request.query_params.get('user_id') or '').strip()
         call_id = (request.query_params.get('call_id') or '').strip()
 
-        if call_id and call_id in CALL_SESSIONS:
-            return Response({'call': CALL_SESSIONS[call_id]}, status=status.HTTP_200_OK)
+        if call_id:
+            session = CallSession.objects.select_related('caller', 'callee').filter(call_id=call_id).first()
+            return Response({'call': serialize_call(session) if session else None}, status=status.HTTP_200_OK)
 
         if not user_id.isdigit():
             return Response({'call': None}, status=status.HTTP_200_OK)
 
         uid = int(user_id)
-        matching = [
-            c for c in CALL_SESSIONS.values()
-            if (c['caller_id'] == uid or c['callee_id'] == uid)
-            and c['status'] in ('ringing', 'active')
-        ]
-        if not matching:
-            return Response({'call': None}, status=status.HTTP_200_OK)
-
-        matching.sort(key=lambda x: x['updated_at'], reverse=True)
-        return Response({'call': matching[0]}, status=status.HTTP_200_OK)
+        session = (
+            CallSession.objects.select_related('caller', 'callee')
+            .filter(status__in=['ringing', 'active'])
+            .filter(Q(caller_id=uid) | Q(callee_id=uid))
+            .order_by('-updated_at')
+            .first()
+        )
+        return Response({'call': serialize_call(session) if session else None}, status=status.HTTP_200_OK)
 
 
 class AnswerCallView(APIView):
     authentication_classes = []
 
     def post(self, request, call_id):
-        session = CALL_SESSIONS.get(call_id)
-        if not session:
-            return Response({'error': 'Połączenie nie istnieje lub wygasło.'}, status=status.HTTP_404_NOT_FOUND)
         answer = request.data.get('answer')
         if not answer:
             return Response({'error': 'Brak odpowiedzi SDP.'}, status=status.HTTP_400_BAD_REQUEST)
-        session['answer'] = answer
-        session['status'] = 'active'
-        session['updated_at'] = time.time()
-        return Response(session, status=status.HTTP_200_OK)
+
+        with transaction.atomic():
+            session = CallSession.objects.select_for_update().select_related('caller', 'callee').filter(call_id=call_id).first()
+            if not session:
+                return Response({'error': 'Połączenie nie istnieje lub wygasło.'}, status=status.HTTP_404_NOT_FOUND)
+            session.answer = answer
+            session.status = 'active'
+            session.save(update_fields=['answer', 'status', 'updated_at'])
+
+        return Response(serialize_call(session), status=status.HTTP_200_OK)
 
 
 class CallCandidateView(APIView):
     authentication_classes = []
 
     def post(self, request, call_id):
-        session = CALL_SESSIONS.get(call_id)
-        if not session:
-            return Response({'status': 'ignored'}, status=status.HTTP_200_OK)
         role = request.data.get('role', 'caller')
         candidate = request.data.get('candidate')
-        if candidate:
+        if not candidate:
+            return Response({'status': 'ignored'}, status=status.HTTP_200_OK)
+
+        with transaction.atomic():
+            session = CallSession.objects.select_for_update().filter(call_id=call_id).first()
+            if not session:
+                return Response({'status': 'ignored'}, status=status.HTTP_200_OK)
             if role == 'caller':
-                session['caller_candidates'].append(candidate)
+                cands = list(session.caller_candidates or [])
+                cands.append(candidate)
+                session.caller_candidates = cands
+                session.save(update_fields=['caller_candidates', 'updated_at'])
             else:
-                session['callee_candidates'].append(candidate)
-            session['updated_at'] = time.time()
+                cands = list(session.callee_candidates or [])
+                cands.append(candidate)
+                session.callee_candidates = cands
+                session.save(update_fields=['callee_candidates', 'updated_at'])
+
         return Response({'status': 'ok'}, status=status.HTTP_200_OK)
 
 
@@ -701,13 +725,13 @@ class EndCallView(APIView):
     authentication_classes = []
 
     def post(self, request, call_id):
-        session = CALL_SESSIONS.get(call_id)
-        if not session:
-            return Response({'status': 'ok'}, status=status.HTTP_200_OK)
         action = request.data.get('action', 'end')
-        session['status'] = 'rejected' if action == 'reject' else 'ended'
-        session['updated_at'] = time.time()
-        return Response({'status': session['status']}, status=status.HTTP_200_OK)
+        new_status = 'rejected' if action == 'reject' else 'ended'
+        CallSession.objects.filter(call_id=call_id).update(
+            status=new_status,
+            updated_at=timezone.now(),
+        )
+        return Response({'status': new_status}, status=status.HTTP_200_OK)
 
 
 

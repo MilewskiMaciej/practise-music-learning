@@ -68,6 +68,27 @@ class DirectMessage(models.Model):
         return f"{self.sender.username} -> {self.recipient.username}: {self.content[:30]}"
 
 
+class CallSession(models.Model):
+    call_id = models.CharField(max_length=64, unique=True, db_index=True)
+    caller = models.ForeignKey(User, on_delete=models.CASCADE, related_name='outgoing_calls')
+    callee = models.ForeignKey(User, on_delete=models.CASCADE, related_name='incoming_calls')
+    call_type = models.CharField(max_length=16, default='audio')
+    status = models.CharField(max_length=16, default='ringing')
+    offer = models.JSONField(null=True, blank=True)
+    answer = models.JSONField(null=True, blank=True)
+    caller_candidates = models.JSONField(default=list, blank=True)
+    callee_candidates = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+
+    def __str__(self):
+        return f"Call {self.call_id} ({self.caller.username} -> {self.callee.username}, {self.status})"
+
+
+
 
 
 

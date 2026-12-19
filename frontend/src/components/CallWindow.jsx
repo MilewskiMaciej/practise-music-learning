@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { apiUrl } from '../api';
+import { apiUrl, appPath } from '../api';
 import {
   Phone,
   PhoneOff,
@@ -11,14 +11,51 @@ import {
   MonitorOff,
   AlertCircle,
   Piano,
+  Volume2,
 } from 'lucide-react';
 
-const RTC_CONFIG = {
-  iceServers: [
+function buildRtcConfig() {
+  const iceServers = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
-  ],
-};
+    { urls: 'stun:stun.relay.metered.ca:80' },
+    {
+      urls: 'turn:global.relay.metered.ca:80',
+      username: 'e8dd65b92f6dde43c1a52333',
+      credential: 'uWdWNmkhvyqTWqqc',
+    },
+    {
+      urls: 'turn:global.relay.metered.ca:80?transport=tcp',
+      username: 'e8dd65b92f6dde43c1a52333',
+      credential: 'uWdWNmkhvyqTWqqc',
+    },
+    {
+      urls: 'turn:global.relay.metered.ca:443',
+      username: 'e8dd65b92f6dde43c1a52333',
+      credential: 'uWdWNmkhvyqTWqqc',
+    },
+    {
+      urls: 'turns:global.relay.metered.ca:443?transport=tcp',
+      username: 'e8dd65b92f6dde43c1a52333',
+      credential: 'uWdWNmkhvyqTWqqc',
+    },
+  ];
+
+  if (import.meta.env.VITE_TURN_URL) {
+    iceServers.unshift({
+      urls: import.meta.env.VITE_TURN_URL,
+      username: import.meta.env.VITE_TURN_USER || '',
+      credential: import.meta.env.VITE_TURN_PASS || '',
+    });
+  }
+
+  return {
+    iceServers,
+    iceCandidatePoolSize: 10,
+  };
+}
+
+const RTC_CONFIG = buildRtcConfig();
 
 function formatDuration(seconds) {
   const mins = String(Math.floor(seconds / 60)).padStart(2, '0');
@@ -48,6 +85,8 @@ export default function CallWindow({ currentUser }) {
   const [isCameraOff, setIsCameraOff] = useState(false);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  const [iceStatus, setIceStatus] = useState('new');
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [error, setError] = useState('');
   const [endReason, setEndReason] = useState('');
 
@@ -136,7 +175,17 @@ export default function CallWindow({ currentUser }) {
     return () => clearInterval(id);
   }, [status]);
 
-  // Attach streams to video/audio elements
+  const tryPlayElement = useCallback((el, isRemote = false) => {
+    if (!el || !el.srcObject) return;
+    const p = el.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        if (isRemote) setAutoplayBlocked(true);
+      });
+    }
+  }, []);
+
+  // Attach streams to video/audio elements and trigger play() for mobile browsers
   useEffect(() => {
     if (localVideoRef.current) {
       if (isScreenSharing && screenStreamRef.current) {
@@ -144,14 +193,17 @@ export default function CallWindow({ currentUser }) {
       } else if (localStreamRef.current) {
         localVideoRef.current.srcObject = localStreamRef.current;
       }
+      tryPlayElement(localVideoRef.current, false);
     }
     if (remoteVideoRef.current && remoteStreamRef.current) {
       remoteVideoRef.current.srcObject = remoteStreamRef.current;
+      tryPlayElement(remoteVideoRef.current, true);
     }
     if (remoteAudioRef.current && remoteStreamRef.current) {
       remoteAudioRef.current.srcObject = remoteStreamRef.current;
+      tryPlayElement(remoteAudioRef.current, true);
     }
-  }, [status, isCameraOff, isScreenSharing]);
+  }, [status, isCameraOff, isScreenSharing, iceStatus, tryPlayElement]);
 
   // Initialize WebRTC call on mount
   useEffect(() => {
@@ -166,13 +218,38 @@ export default function CallWindow({ currentUser }) {
       }
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-          video: callType === 'video',
-        });
+        const mediaConstraints = {
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+          video:
+            callType === 'video'
+              ? {
+                  facingMode: 'user',
+                  width: { ideal: 640, max: 1280 },
+                  height: { ideal: 480, max: 720 },
+                  frameRate: { ideal: 24, max: 30 },
+                }
+              : false,
+        };
+
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(mediaConstraints);
+        } catch {
+          // Fallback to basic constraints if device rejects ideal width/height
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: true,
+            video: callType === 'video',
+          });
+        }
+
         localStreamRef.current = stream;
         if (localVideoRef.current) {
           localVideoRef.current.srcObject = stream;
+          tryPlayElement(localVideoRef.current, false);
         }
 
         const pc = new RTCPeerConnection(RTC_CONFIG);
@@ -182,14 +259,30 @@ export default function CallWindow({ currentUser }) {
 
         stream.getTracks().forEach((track) => pc.addTrack(track, stream));
 
+        pc.oniceconnectionstatechange = () => {
+          setIceStatus(pc.iceConnectionState || 'new');
+        };
+
         pc.ontrack = (event) => {
           if (event.streams && event.streams[0]) {
-            event.streams[0].getTracks().forEach((track) => remoteStream.addTrack(track));
+            event.streams[0].getTracks().forEach((track) => {
+              if (!remoteStream.getTracks().some((t) => t.id === track.id)) {
+                remoteStream.addTrack(track);
+              }
+            });
           } else if (event.track) {
-            remoteStream.addTrack(event.track);
+            if (!remoteStream.getTracks().some((t) => t.id === event.track.id)) {
+              remoteStream.addTrack(event.track);
+            }
           }
-          if (remoteVideoRef.current) remoteVideoRef.current.srcObject = remoteStream;
-          if (remoteAudioRef.current) remoteAudioRef.current.srcObject = remoteStream;
+          if (remoteVideoRef.current) {
+            remoteVideoRef.current.srcObject = remoteStream;
+            tryPlayElement(remoteVideoRef.current, true);
+          }
+          if (remoteAudioRef.current) {
+            remoteAudioRef.current.srcObject = remoteStream;
+            tryPlayElement(remoteAudioRef.current, true);
+          }
         };
 
         const bufferedCandidates = [];
@@ -386,9 +479,28 @@ export default function CallWindow({ currentUser }) {
     stopMedia();
     setEndReason('Zakończono połączenie.');
     setStatus('ended');
-    try {
-      window.close();
-    } catch {}
+    if (window.opener) {
+      try {
+        window.close();
+      } catch {}
+    } else {
+      window.location.href = appPath('/contact');
+    }
+  };
+
+  const handleManualUnmute = () => {
+    setAutoplayBlocked(false);
+    if (remoteVideoRef.current) {
+      remoteVideoRef.current.muted = false;
+      remoteVideoRef.current.play().catch(() => {});
+    }
+    if (remoteAudioRef.current) {
+      remoteAudioRef.current.muted = false;
+      remoteAudioRef.current.play().catch(() => {});
+    }
+    if (localVideoRef.current) {
+      localVideoRef.current.play().catch(() => {});
+    }
   };
 
   const toggleMute = () => {
@@ -525,6 +637,17 @@ export default function CallWindow({ currentUser }) {
           </div>
         )}
 
+        {autoplayBlocked && status !== 'ended' && (
+          <button
+            type="button"
+            onClick={handleManualUnmute}
+            className="mb-3 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-2 shadow-lg cursor-pointer"
+          >
+            <Volume2 className="w-4 h-4" />
+            <span>Kliknij, aby włączyć dźwięk i obraz rozmówcy</span>
+          </button>
+        )}
+
         {status === 'ended' ? (
           <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-8 text-center space-y-4 max-w-sm w-full shadow-2xl">
             <div className="w-14 h-14 mx-auto rounded-full bg-slate-950 border border-slate-800 flex items-center justify-center text-slate-400">
@@ -536,10 +659,16 @@ export default function CallWindow({ currentUser }) {
             </div>
             <button
               type="button"
-              onClick={() => window.close()}
+              onClick={() => {
+                if (window.opener) {
+                  window.close();
+                } else {
+                  window.location.href = appPath('/contact');
+                }
+              }}
               className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
             >
-              Zamknij okno
+              {window.opener ? 'Zamknij okno' : 'Wróć do wiadomości'}
             </button>
           </div>
         ) : callType === 'video' ? (
