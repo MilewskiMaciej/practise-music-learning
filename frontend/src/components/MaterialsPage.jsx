@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { apiUrl } from '../api';
 import {
   Upload,
   FileText,
@@ -46,7 +47,7 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
   const fetchMaterials = useCallback(async () => {
     setMaterialsLoading(true);
     try {
-      const res = await fetch('/api/materials/');
+      const res = await fetch(apiUrl('/api/materials/'));
       if (res.ok) {
         const data = await res.json();
         setMaterials(Array.isArray(data) ? data : []);
@@ -126,7 +127,7 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
     formData.append('file', selectedPdf);
 
     try {
-      const res = await fetch('/api/materials/', {
+      const res = await fetch(apiUrl('/api/materials/'), {
         method: 'POST',
         body: formData,
       });
@@ -157,7 +158,7 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
     setError('');
     setSuccessMsg('');
     try {
-      const res = await fetch(`/api/materials/${materialId}/`, {
+      const res = await fetch(apiUrl(`/api/materials/${materialId}/`), {
         method: 'DELETE',
       });
       if (res.ok) {
@@ -478,7 +479,7 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
                       </button>
 
                       <a
-                        href={item.download_url}
+                        href={apiUrl(item.download_url)}
                         download={item.filename || `${item.title}.pdf`}
                         className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-colors"
                       >
@@ -513,7 +514,7 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
                 </div>
                 <div className="flex items-center gap-2">
                   <a
-                    href={previewMaterial.view_url}
+                    href={apiUrl(previewMaterial.view_url)}
                     target="_blank"
                     rel="noreferrer"
                     className="text-[11px] font-semibold text-slate-300 hover:text-amber-400 underline"
@@ -530,7 +531,7 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
                 </div>
               </div>
               <iframe
-                src={previewMaterial.view_url}
+                src={apiUrl(previewMaterial.view_url)}
                 title={previewMaterial.title}
                 className="w-full h-[520px] bg-slate-900"
               />

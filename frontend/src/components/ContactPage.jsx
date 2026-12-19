@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { apiUrl, appPath } from '../api';
 import {
   Mail,
   Send,
@@ -54,16 +55,16 @@ export default function ContactPage({ currentUser, onBackToHome }) {
       try {
         const peerId = selectedPeerRef.current;
         const requests = [
-          fetch(`/api/messages/?user_id=${currentUser.id}`, { cache: 'no-store' }),
+          fetch(apiUrl(`/api/messages/?user_id=${currentUser.id}`), { cache: 'no-store' }),
           peerId
-            ? fetch(`/api/messages/typing/?user_id=${currentUser.id}&peer_id=${peerId}`, {
+            ? fetch(apiUrl(`/api/messages/typing/?user_id=${currentUser.id}&peer_id=${peerId}`), {
                 cache: 'no-store',
               })
             : Promise.resolve(null),
-          fetch(`/api/calls/active/?user_id=${currentUser.id}`, { cache: 'no-store' }),
+          fetch(apiUrl(`/api/calls/active/?user_id=${currentUser.id}`), { cache: 'no-store' }),
         ];
         if (!isTeacher) {
-          requests.push(fetch('/api/teachers/', { cache: 'no-store' }));
+          requests.push(fetch(apiUrl('/api/teachers/'), { cache: 'no-store' }));
         }
 
         const results = await Promise.all(requests);
@@ -214,7 +215,7 @@ export default function ContactPage({ currentUser, onBackToHome }) {
   const sendTypingStatus = useCallback(
     (isTyping, targetPeerId = selectedPeerRef.current) => {
       if (!currentUser || !targetPeerId) return;
-      fetch('/api/messages/typing/', {
+      fetch(apiUrl('/api/messages/typing/'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -300,7 +301,7 @@ export default function ContactPage({ currentUser, onBackToHome }) {
       peerId: selectedContact.id,
       peerName: selectedContact.username,
     });
-    openCallPopup(`/call?${qs.toString()}`);
+    openCallPopup(`${appPath('/call')}?${qs.toString()}`);
   };
 
   const handleAnswerIncomingCall = () => {
@@ -313,7 +314,7 @@ export default function ContactPage({ currentUser, onBackToHome }) {
       peerName: incomingCall.caller_name,
     });
     setIncomingCall(null);
-    openCallPopup(`/call?${qs.toString()}`);
+    openCallPopup(`${appPath('/call')}?${qs.toString()}`);
   };
 
   const handleRejectIncomingCall = async () => {
@@ -321,7 +322,7 @@ export default function ContactPage({ currentUser, onBackToHome }) {
     const cid = incomingCall.call_id;
     setIncomingCall(null);
     try {
-      await fetch(`/api/calls/${cid}/end/`, {
+      await fetch(apiUrl(`/api/calls/${cid}/end/`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'reject' }),
@@ -343,7 +344,7 @@ export default function ContactPage({ currentUser, onBackToHome }) {
 
     setSending(true);
     try {
-      const res = await fetch('/api/messages/', {
+      const res = await fetch(apiUrl('/api/messages/'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

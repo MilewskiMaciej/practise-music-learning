@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { apiUrl } from '../api';
 import {
   LogIn,
   UserPlus,
@@ -41,7 +42,7 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
     setLoading(true);
 
     try {
-      const response = await fetch('/api/auth/delete/', {
+      const response = await fetch(apiUrl('/api/auth/delete/'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -93,7 +94,7 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
         : { username, email, password, role };
 
     try {
-      const response = await fetch(endpoint, {
+      const response = await fetch(apiUrl(endpoint), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { apiUrl } from '../api';
 import {
   FileText,
   Music,
@@ -18,7 +19,7 @@ export default function SheetMusicStand() {
   const fetchSheets = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/materials/?category=Nuty', { cache: 'no-store' });
+      const res = await fetch(apiUrl('/api/materials/?category=Nuty'), { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         const list = (Array.isArray(data) ? data : []).filter(
@@ -114,7 +115,7 @@ export default function SheetMusicStand() {
               </button>
 
               <a
-                href={selectedSheet.view_url}
+                href={apiUrl(selectedSheet.view_url)}
                 target="_blank"
                 rel="noreferrer"
                 title="Otwórz nuty w nowej karcie"
@@ -148,7 +149,7 @@ export default function SheetMusicStand() {
         <div className="bg-slate-950">
           {selectedSheet ? (
             <iframe
-              src={selectedSheet.view_url}
+              src={apiUrl(selectedSheet.view_url)}
               title={selectedSheet.title}
               className={`w-full transition-all duration-200 bg-slate-950 ${
                 isTall ? 'h-[460px]' : 'h-[300px] sm:h-[340px]'

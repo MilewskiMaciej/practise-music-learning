@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { apiUrl } from '../api';
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -132,11 +133,11 @@ export default function HomePage({
     if (!silent) setLoading(true);
     try {
       const requests = [
-        fetch('/api/teachers/', { cache: 'no-store' }),
-        fetch('/api/consultations/', { cache: 'no-store' }),
+        fetch(apiUrl('/api/teachers/'), { cache: 'no-store' }),
+        fetch(apiUrl('/api/consultations/'), { cache: 'no-store' }),
       ];
       if (currentUser?.id) {
-        requests.push(fetch(`/api/messages/?user_id=${currentUser.id}`, { cache: 'no-store' }));
+        requests.push(fetch(apiUrl(`/api/messages/?user_id=${currentUser.id}`), { cache: 'no-store' }));
       }
 
       const [teachersRes, bookingsRes, messagesRes] = await Promise.all(requests);
@@ -398,7 +399,7 @@ export default function HomePage({
 
     setSubmitting(true);
     try {
-      const res = await fetch('/api/consultations/', {
+      const res = await fetch(apiUrl('/api/consultations/'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -457,7 +458,7 @@ export default function HomePage({
     setSuccessMsg('');
     setCancelling(true);
     try {
-      const res = await fetch(`/api/consultations/${cancelTarget.id}/`, {
+      const res = await fetch(apiUrl(`/api/consultations/${cancelTarget.id}/`), {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

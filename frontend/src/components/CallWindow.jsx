@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { apiUrl } from '../api';
 import {
   Phone,
   PhoneOff,
@@ -111,7 +112,7 @@ export default function CallWindow({ currentUser }) {
       const cid = callIdRef.current;
       if (!cid || endedRef.current) return;
       endedRef.current = true;
-      fetch(`/api/calls/${cid}/end/`, {
+      fetch(apiUrl(`/api/calls/${cid}/end/`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action }),
@@ -196,7 +197,7 @@ export default function CallWindow({ currentUser }) {
           if (!event.candidate) return;
           const candJson = event.candidate.toJSON ? event.candidate.toJSON() : event.candidate;
           if (callIdRef.current) {
-            fetch(`/api/calls/${callIdRef.current}/candidate/`, {
+            fetch(apiUrl(`/api/calls/${callIdRef.current}/candidate/`), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ role: myRoleRef.current, candidate: candJson }),
@@ -210,7 +211,7 @@ export default function CallWindow({ currentUser }) {
           const offer = await pc.createOffer();
           await pc.setLocalDescription(offer);
 
-          const res = await fetch('/api/calls/start/', {
+          const res = await fetch(apiUrl('/api/calls/start/'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -233,7 +234,7 @@ export default function CallWindow({ currentUser }) {
           callIdRef.current = session.call_id;
           setPeerName(session.callee_name || paramPeerName);
           for (const cand of bufferedCandidates) {
-            fetch(`/api/calls/${session.call_id}/candidate/`, {
+            fetch(apiUrl(`/api/calls/${session.call_id}/candidate/`), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ role: 'caller', candidate: cand }),
@@ -244,7 +245,7 @@ export default function CallWindow({ currentUser }) {
         } else {
           // Incoming call: fetch offer and send SDP answer
           const callRes = await fetch(
-            `/api/calls/active/?user_id=${currentUser.id}&call_id=${paramCallId}`,
+            apiUrl(`/api/calls/active/?user_id=${currentUser.id}&call_id=${paramCallId}`),
             { cache: 'no-store' }
           );
           const callData = await callRes.json();
@@ -272,7 +273,7 @@ export default function CallWindow({ currentUser }) {
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
 
-          const ansRes = await fetch(`/api/calls/${session.call_id}/answer/`, {
+          const ansRes = await fetch(apiUrl(`/api/calls/${session.call_id}/answer/`), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ answer: pc.localDescription }),
@@ -285,7 +286,7 @@ export default function CallWindow({ currentUser }) {
           }
 
           for (const cand of bufferedCandidates) {
-            fetch(`/api/calls/${session.call_id}/candidate/`, {
+            fetch(apiUrl(`/api/calls/${session.call_id}/candidate/`), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ role: 'callee', candidate: cand }),
@@ -327,7 +328,7 @@ export default function CallWindow({ currentUser }) {
       if (!cid) return;
       try {
         const res = await fetch(
-          `/api/calls/active/?user_id=${currentUser.id}&call_id=${cid}`,
+          apiUrl(`/api/calls/active/?user_id=${currentUser.id}&call_id=${cid}`),
           { cache: 'no-store' }
         );
         if (!res.ok) return;

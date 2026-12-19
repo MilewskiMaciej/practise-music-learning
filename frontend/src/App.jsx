@@ -10,6 +10,7 @@ import SheetMusicStand from './components/SheetMusicStand';
 
 import { soundEngine } from './audio/soundEngine';
 import { PeerManager } from './webrtc/peerManager';
+import { BASE_PATH, appPath } from './api';
 
 import { Piano, Home, LogIn, User, FileText, ArrowLeft, MessageSquare, Sun, Moon } from 'lucide-react';
 
@@ -36,7 +37,11 @@ const PATH_TO_PAGE = {
 const PROTECTED_PAGES = new Set(['consultations', 'piano', 'materials', 'contact', 'call']);
 
 function getPageFromPathname(pathname) {
-  const normalized = (pathname || '/').replace(/\/+$/, '') || '/';
+  let clean = pathname || '/';
+  if (BASE_PATH && clean.startsWith(BASE_PATH)) {
+    clean = clean.slice(BASE_PATH.length) || '/';
+  }
+  const normalized = clean.replace(/\/+$/, '') || '/';
   return PATH_TO_PAGE[normalized] || 'home';
 }
 
@@ -88,7 +93,7 @@ export default function App() {
       hasUser = Boolean(localStorage.getItem('piano_user'));
     } catch {}
     if (PROTECTED_PAGES.has(requestedPage) && !hasUser) {
-      window.history.replaceState({}, '', PAGE_TO_PATH.auth);
+      window.history.replaceState({ page: 'auth' }, '', appPath(PAGE_TO_PATH.auth));
       return 'auth';
     }
     return requestedPage;
@@ -96,7 +101,7 @@ export default function App() {
 
   const navigateTo = useCallback((page, { replace = false } = {}) => {
     const targetPage = PROTECTED_PAGES.has(page) && !currentUser ? 'auth' : page;
-    const targetPath = PAGE_TO_PATH[targetPage] || '/';
+    const targetPath = appPath(PAGE_TO_PATH[targetPage] || '/');
     const prevPage = currentPage;
     setCurrentPage(targetPage);
     if (typeof window !== 'undefined' && window.location.pathname !== targetPath) {
@@ -115,7 +120,7 @@ export default function App() {
       window.history.replaceState(
         { page: currentPage },
         '',
-        (PAGE_TO_PATH[currentPage] || window.location.pathname) + window.location.search
+        appPath(PAGE_TO_PATH[currentPage] || '/') + window.location.search
       );
     }
 
@@ -123,7 +128,7 @@ export default function App() {
       const requestedPage =
         (event.state && event.state.page) || getPageFromPathname(window.location.pathname);
       if (PROTECTED_PAGES.has(requestedPage) && !currentUser) {
-        window.history.replaceState({ page: 'auth' }, '', PAGE_TO_PATH.auth);
+        window.history.replaceState({ page: 'auth' }, '', appPath(PAGE_TO_PATH.auth));
         setCurrentPage('auth');
         return;
       }
@@ -148,7 +153,7 @@ export default function App() {
     } catch {}
     setCurrentPage('home');
     if (typeof window !== 'undefined') {
-      window.history.replaceState({ page: 'home' }, '', PAGE_TO_PATH.home);
+      window.history.replaceState({ page: 'home' }, '', appPath(PAGE_TO_PATH.home));
     }
   };
 
@@ -157,7 +162,7 @@ export default function App() {
     if (PROTECTED_PAGES.has(currentPage)) {
       setCurrentPage('home');
       if (typeof window !== 'undefined') {
-        window.history.replaceState({ page: 'home' }, '', PAGE_TO_PATH.home);
+        window.history.replaceState({ page: 'home' }, '', appPath(PAGE_TO_PATH.home));
       }
     }
     try {

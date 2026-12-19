@@ -9,7 +9,10 @@ SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'django-insecure-piano-secret-key-th
 
 DEBUG = os.getenv('DJANGO_DEBUG', 'True') == 'True'
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = ['.onrender.com', 'localhost', '127.0.0.1']
+RENDER_EXTERNAL_HOSTNAME = os.getenv('RENDER_EXTERNAL_HOSTNAME')
+if RENDER_EXTERNAL_HOSTNAME:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
 
 # Application definition
 INSTALLED_APPS = [
@@ -56,7 +59,9 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'piano_project.wsgi.application'
 
-# Database Configuration: PostgreSQL with SQLite fallback
+# Database Configuration: DATABASE_URL (Render / production) -> PostgreSQL -> SQLite fallback
+DATABASE_URL = os.getenv('DATABASE_URL', '').strip()
+
 POSTGRES_DB = os.getenv('POSTGRES_DB', os.getenv('DB_NAME', 'piano_db'))
 POSTGRES_USER = os.getenv('POSTGRES_USER', os.getenv('DB_USER', 'postgres'))
 POSTGRES_PASSWORD = os.getenv('POSTGRES_PASSWORD', os.getenv('DB_PASSWORD', 'postgres'))
@@ -71,11 +76,34 @@ def is_postgres_available(host, port):
     except (socket.error, socket.timeout):
         return False
 
-# Detect if PostgreSQL is actively listening or forced via FORCE_POSTGRES
+# Detect if DATABASE_URL is set, or PostgreSQL is actively listening / forced via FORCE_POSTGRES
 force_postgres = os.getenv('FORCE_POSTGRES', 'False').lower() in ('true', '1', 'yes')
-postgres_ready = force_postgres or is_postgres_available(POSTGRES_HOST, POSTGRES_PORT)
 
-if postgres_ready:
+if DATABASE_URL:
+    ACTIVE_DB_TYPE = 'PostgreSQL (DATABASE_URL)'
+    try:
+        import dj_database_url
+        DATABASES = {
+            'default': dj_database_url.parse(
+                DATABASE_URL,
+                conn_max_age=600,
+                ssl_require=DATABASE_URL.startswith('postgres'),
+            )
+        }
+    except ImportError:
+        from urllib.parse import urlparse
+        parsed = urlparse(DATABASE_URL)
+        DATABASES = {
+            'default': {
+                'ENGINE': 'django.db.backends.postgresql',
+                'NAME': parsed.path.lstrip('/'),
+                'USER': parsed.username or '',
+                'PASSWORD': parsed.password or '',
+                'HOST': parsed.hostname or 'localhost',
+                'PORT': str(parsed.port or 5432),
+            }
+        }
+elif force_postgres or is_postgres_available(POSTGRES_HOST, POSTGRES_PORT):
     ACTIVE_DB_TYPE = 'PostgreSQL'
     DATABASES = {
         'default': {
@@ -119,9 +147,13 @@ MEDIA_ROOT = BASE_DIR / 'media'
 X_FRAME_OPTIONS = 'SAMEORIGIN'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# CORS configuration
+# CORS & CSRF configuration
 CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_CREDENTIALS = True
+CSRF_TRUSTED_ORIGINS = [
+    'https://*.onrender.com',
+    'https://milewskimaciej.github.io',
+]
 
 # REST Framework configuration
 REST_FRAMEWORK = {
