@@ -1,0 +1,1018 @@
+import os
+import random
+import string
+import json
+import time
+import uuid
+from datetime import date as dt_date, datetime as dt_datetime
+from django.conf import settings
+from django.contrib.auth import authenticate
+from django.contrib.auth.models import User
+from django.shortcuts import get_object_or_404
+from django.http import JsonResponse, HttpResponse, FileResponse
+from django.db.models import Q
+from rest_framework import status
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from .models import UserProfile, StudyMaterial, ConsultationBooking, DirectMessage
+
+
+class RegisterView(APIView):
+    authentication_classes = []
+
+    def post(self, request):
+        username = (request.data.get('username') or '').strip()
+        email = (request.data.get('email') or '').strip()
+        password = request.data.get('password') or ''
+        role = (request.data.get('role') or 'student').strip().lower()
+        if role not in ('student', 'teacher'):
+            role = 'student'
+
+        if not username or not password:
+            return Response(
+                {'error': 'Nazwa użytkownika oraz hasło są wymagane.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if len(username) < 3:
+            return Response(
+                {'error': 'Nazwa użytkownika musi mieć co najmniej 3 znaki.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if len(password) < 6:
+            return Response(
+                {'error': 'Hasło musi mieć co najmniej 6 znaków.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if User.objects.filter(username__iexact=username).exists():
+            return Response(
+                {'error': 'Użytkownik o takiej nazwie już istnieje.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if email and User.objects.filter(email__iexact=email).exists():
+            return Response(
+                {'error': 'Ten adres e-mail jest już przypisany do innego konta.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user = User.objects.create_user(
+            username=username,
+            email=email,
+            password=password,
+        )
+        UserProfile.objects.create(user=user, role=role)
+
+        return Response(
+            {
+                'message': 'Konto zostało utworzone pomyślnie.',
+                'user': {
+                    'id': user.id,
+                    'username': user.username,
+                    'email': user.email,
+                    'role': role,
+                },
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class LoginView(APIView):
+    authentication_classes = []
+
+    def post(self, request):
+        identifier = (request.data.get('username') or '').strip()
+        password = request.data.get('password') or ''
+
+        if not identifier or not password:
+            return Response(
+                {'error': 'Podaj nazwę użytkownika oraz hasło.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user = authenticate(username=identifier, password=password)
+        if user is None and '@' in identifier:
+            matched_user = User.objects.filter(email__iexact=identifier).first()
+            if matched_user:
+                user = authenticate(username=matched_user.username, password=password)
+
+        if user is None:
+            return Response(
+                {'error': 'Nieprawidłowa nazwa użytkownika lub hasło.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        profile = UserProfile.objects.filter(user=user).first()
+        role = profile.role if profile else 'student'
+
+        return Response(
+            {
+                'message': 'Zalogowano pomyślnie.',
+                'user': {
+                    'id': user.id,
+                    'username': user.username,
+                    'email': user.email,
+                    'role': role,
+                },
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class DeleteAccountView(APIView):
+    authentication_classes = []
+
+    def post(self, request):
+        user_id = request.data.get('user_id')
+        username = (request.data.get('username') or '').strip()
+
+        user = None
+        if user_id:
+            user = User.objects.filter(id=user_id).first()
+        if user is None and username:
+            user = User.objects.filter(username__iexact=username).first()
+
+        if user is None:
+            return Response(
+                {'error': 'Nie znaleziono konta użytkownika.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        user.delete()
+        return Response(
+            {'message': 'Konto zostało trwale usunięte.'},
+            status=status.HTTP_200_OK,
+        )
+
+
+def serialize_material(material):
+    filename = os.path.basename(material.file.name) if material.file else ''
+    try:
+        file_size = material.file.size if material.file else 0
+    except Exception:
+        file_size = 0
+    return {
+        'id': material.id,
+        'title': material.title,
+        'category': material.category or 'Ogólne',
+        'description': material.description,
+        'filename': filename,
+        'file_size': file_size,
+        'uploaded_by': material.uploaded_by.username,
+        'uploaded_by_id': material.uploaded_by.id,
+        'created_at': material.created_at.isoformat(),
+        'view_url': f'/api/materials/{material.id}/view/',
+        'download_url': f'/api/materials/{material.id}/download/',
+    }
+
+
+class StudyMaterialListCreateView(APIView):
+    authentication_classes = []
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get(self, request):
+        category_query = (request.query_params.get('category') or '').strip()
+        materials = StudyMaterial.objects.select_related('uploaded_by').all()
+        if category_query:
+            materials = materials.filter(category__icontains=category_query)
+        return Response([serialize_material(m) for m in materials], status=status.HTTP_200_OK)
+
+    def post(self, request):
+        user_id = request.data.get('user_id')
+        username = (request.data.get('username') or '').strip()
+        title = (request.data.get('title') or '').strip()
+        category = (request.data.get('category') or '').strip() or 'Ogólne'
+        description = (request.data.get('description') or '').strip()
+        uploaded_file = request.FILES.get('file')
+
+        user = None
+        if user_id:
+            user = User.objects.filter(id=user_id).first()
+        if user is None and username:
+            user = User.objects.filter(username__iexact=username).first()
+
+        if user is None:
+            return Response(
+                {'error': 'Nie znaleziono konta użytkownika.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        profile = UserProfile.objects.filter(user=user).first()
+        role = profile.role if profile else 'student'
+        if role != 'teacher':
+            return Response(
+                {'error': 'Tylko użytkownik z rolą nauczyciela może dodawać materiały PDF.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if not uploaded_file:
+            return Response(
+                {'error': 'Proszę wybrać plik PDF do przesłania.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not uploaded_file.name.lower().endswith('.pdf'):
+            return Response(
+                {'error': 'Dozwolone są wyłącznie pliki w formacie PDF (.pdf).'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not title:
+            title = os.path.splitext(uploaded_file.name)[0]
+
+        material = StudyMaterial.objects.create(
+            title=title,
+            category=category,
+            description=description,
+            file=uploaded_file,
+            uploaded_by=user,
+        )
+
+        return Response(
+            {
+                'message': 'Materiał PDF został pomyślnie przesłany.',
+                'material': serialize_material(material),
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class StudyMaterialDetailView(APIView):
+    authentication_classes = []
+
+    def delete(self, request, pk):
+        material = get_object_or_404(StudyMaterial, pk=pk)
+        if material.file:
+            material.file.delete(save=False)
+        material.delete()
+        return Response({'message': 'Materiał został usunięty.'}, status=status.HTTP_200_OK)
+
+
+class StudyMaterialFileView(APIView):
+    authentication_classes = []
+
+    def get(self, request, pk):
+        material = get_object_or_404(StudyMaterial, pk=pk)
+        if not material.file or not os.path.exists(material.file.path):
+            return Response({'error': 'Plik nie istnieje na serwerze.'}, status=status.HTTP_404_NOT_FOUND)
+        filename = os.path.basename(material.file.name)
+        response = FileResponse(open(material.file.path, 'rb'), content_type='application/pdf')
+        response['Content-Disposition'] = f'inline; filename="{filename}"'
+        response['X-Frame-Options'] = 'SAMEORIGIN'
+        return response
+
+
+class StudyMaterialDownloadView(APIView):
+    authentication_classes = []
+
+    def get(self, request, pk):
+        material = get_object_or_404(StudyMaterial, pk=pk)
+        if not material.file or not os.path.exists(material.file.path):
+            return Response({'error': 'Plik nie istnieje na serwerze.'}, status=status.HTTP_404_NOT_FOUND)
+        filename = os.path.basename(material.file.name)
+        return FileResponse(
+            open(material.file.path, 'rb'),
+            as_attachment=True,
+            filename=filename,
+            content_type='application/pdf',
+        )
+
+
+def serialize_consultation(booking):
+    return {
+        'id': booking.id,
+        'teacher_id': booking.teacher.id,
+        'teacher_name': booking.teacher.username,
+        'student_id': booking.student.id,
+        'student_name': booking.student.username,
+        'date': booking.date.isoformat() if hasattr(booking.date, 'isoformat') else str(booking.date),
+        'time_slot': booking.time_slot,
+        'topic': booking.topic,
+        'is_cancelled': booking.is_cancelled,
+        'cancel_reason': booking.cancel_reason,
+        'cancelled_by': booking.cancelled_by,
+        'created_at': booking.created_at.isoformat() if hasattr(booking.created_at, 'isoformat') else str(booking.created_at),
+    }
+
+
+class TeacherListView(APIView):
+    authentication_classes = []
+
+    def get(self, request):
+        profiles = UserProfile.objects.filter(role='teacher').select_related('user').order_by('user__username')
+        teachers = [
+            {
+                'id': p.user.id,
+                'username': p.user.username,
+                'email': p.user.email,
+            }
+            for p in profiles
+        ]
+        return Response(teachers, status=status.HTTP_200_OK)
+
+
+class ConsultationListCreateView(APIView):
+    authentication_classes = []
+
+    def get(self, request):
+        date_str = (request.query_params.get('date') or '').strip()
+        teacher_id = (request.query_params.get('teacher_id') or '').strip()
+        month_str = (request.query_params.get('month') or '').strip()
+
+        qs = ConsultationBooking.objects.select_related('teacher', 'student').all()
+        if date_str:
+            qs = qs.filter(date=date_str)
+        if teacher_id:
+            qs = qs.filter(teacher_id=teacher_id)
+        if month_str and len(month_str) == 7 and '-' in month_str:
+            year_s, month_s = month_str.split('-', 1)
+            if year_s.isdigit() and month_s.isdigit():
+                qs = qs.filter(date__year=int(year_s), date__month=int(month_s))
+
+        return Response([serialize_consultation(b) for b in qs], status=status.HTTP_200_OK)
+
+    def post(self, request):
+        student_id = request.data.get('student_id')
+        student_username = (request.data.get('student_username') or '').strip()
+        teacher_id = request.data.get('teacher_id')
+        date_str = (request.data.get('date') or '').strip()
+        time_slot = (request.data.get('time_slot') or '').strip()
+        topic = (request.data.get('topic') or '').strip()
+
+        student = None
+        if student_id:
+            student = User.objects.filter(id=student_id).first()
+        if student is None and student_username:
+            student = User.objects.filter(username__iexact=student_username).first()
+
+        if student is None:
+            return Response(
+                {'error': 'Musisz być zalogowany, aby zarezerwować konsultację.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        teacher = User.objects.filter(id=teacher_id).first() if teacher_id else None
+        if teacher is None:
+            return Response(
+                {'error': 'Proszę wybrać nauczyciela.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        teacher_profile = UserProfile.objects.filter(user=teacher).first()
+        if not teacher_profile or teacher_profile.role != 'teacher':
+            return Response(
+                {'error': 'Wybrany użytkownik nie ma roli nauczyciela.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not date_str or not time_slot:
+            return Response(
+                {'error': 'Wybierz datę oraz godzinę konsultacji.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            parsed_date = dt_date.fromisoformat(date_str)
+        except ValueError:
+            return Response(
+                {'error': 'Nieprawidłowy format daty (wymagany RRRR-MM-DD).'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            hour_s, minute_s = time_slot.split(':')
+            slot_dt = dt_datetime(
+                parsed_date.year,
+                parsed_date.month,
+                parsed_date.day,
+                int(hour_s),
+                int(minute_s),
+            )
+        except (ValueError, TypeError):
+            return Response(
+                {'error': 'Nieprawidłowy format godziny (wymagany HH:MM).'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if slot_dt <= dt_datetime.now():
+            return Response(
+                {'error': 'Nie można zarezerwować terminu, który już minął.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if ConsultationBooking.objects.filter(
+            teacher=teacher,
+            date=parsed_date,
+            time_slot=time_slot,
+            is_cancelled=False,
+        ).exists():
+            return Response(
+                {'error': 'Ten termin jest już zajęty u wybranego nauczyciela.'},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        try:
+            booking = ConsultationBooking.objects.create(
+                teacher=teacher,
+                student=student,
+                date=parsed_date,
+                time_slot=time_slot,
+                topic=topic,
+            )
+        except Exception:
+            return Response(
+                {'error': 'Nie udało się zapisać rezerwacji. Sprawdź poprawność daty.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response(
+            {
+                'message': 'Konsultacja została pomyślnie zarezerwowana.',
+                'booking': serialize_consultation(booking),
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ConsultationDetailView(APIView):
+    authentication_classes = []
+
+    def delete(self, request, pk):
+        booking = get_object_or_404(ConsultationBooking, pk=pk)
+        reason = (request.data.get('reason') or '').strip()
+        cancelled_by = (request.data.get('cancelled_by') or '').strip()
+        booking.is_cancelled = True
+        booking.cancel_reason = reason
+        booking.cancelled_by = cancelled_by
+        booking.save()
+        return Response(
+            {
+                'message': 'Rezerwacja została odwołana.',
+                'booking': serialize_consultation(booking),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+# In-memory ephemeral typing status: {(sender_id, recipient_id): last_timestamp}
+TYPING_STATUS = {}
+TYPING_TTL_SECONDS = 4.0
+
+
+def serialize_message(msg):
+    return {
+        'id': msg.id,
+        'sender_id': msg.sender.id,
+        'sender_name': msg.sender.username,
+        'recipient_id': msg.recipient.id,
+        'recipient_name': msg.recipient.username,
+        'content': msg.content,
+        'created_at': msg.created_at.isoformat() if hasattr(msg.created_at, 'isoformat') else str(msg.created_at),
+    }
+
+
+class DirectMessageListCreateView(APIView):
+    authentication_classes = []
+
+    def get(self, request):
+        user_id = (request.query_params.get('user_id') or '').strip()
+        peer_id = (request.query_params.get('peer_id') or '').strip()
+
+        if not user_id:
+            return Response([], status=status.HTTP_200_OK)
+
+        qs = DirectMessage.objects.select_related('sender', 'recipient').filter(
+            Q(sender_id=user_id) | Q(recipient_id=user_id)
+        )
+        if peer_id:
+            qs = qs.filter(
+                Q(sender_id=user_id, recipient_id=peer_id) |
+                Q(sender_id=peer_id, recipient_id=user_id)
+            )
+        return Response([serialize_message(m) for m in qs], status=status.HTTP_200_OK)
+
+    def post(self, request):
+        sender_id = request.data.get('sender_id')
+        recipient_id = request.data.get('recipient_id')
+        content = (request.data.get('content') or '').strip()
+
+        if not content:
+            return Response(
+                {'error': 'Treść wiadomości nie może być pusta.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        sender = User.objects.filter(id=sender_id).first() if sender_id else None
+        recipient = User.objects.filter(id=recipient_id).first() if recipient_id else None
+
+        if sender is None or recipient is None:
+            return Response(
+                {'error': 'Nie znaleziono nadawcy lub odbiorcy wiadomości.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        msg = DirectMessage.objects.create(
+            sender=sender,
+            recipient=recipient,
+            content=content,
+        )
+        TYPING_STATUS.pop((sender.id, recipient.id), None)
+
+        return Response(
+            {
+                'message': 'Wiadomość została wysłana.',
+                'data': serialize_message(msg),
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class TypingStatusView(APIView):
+    authentication_classes = []
+
+    def get(self, request):
+        user_id = (request.query_params.get('user_id') or '').strip()
+        peer_id = (request.query_params.get('peer_id') or '').strip()
+
+        if not user_id.isdigit() or not peer_id.isdigit():
+            return Response({'is_typing': False}, status=status.HTTP_200_OK)
+
+        key = (int(peer_id), int(user_id))
+        ts = TYPING_STATUS.get(key)
+        now = time.time()
+        if ts and (now - ts) < TYPING_TTL_SECONDS:
+            return Response({'is_typing': True}, status=status.HTTP_200_OK)
+
+        if ts:
+            TYPING_STATUS.pop(key, None)
+        return Response({'is_typing': False}, status=status.HTTP_200_OK)
+
+    def post(self, request):
+        sender_id = request.data.get('sender_id')
+        recipient_id = request.data.get('recipient_id')
+        is_typing = bool(request.data.get('is_typing', False))
+
+        try:
+            s_id = int(sender_id)
+            r_id = int(recipient_id)
+        except (TypeError, ValueError):
+            return Response({'status': 'ignored'}, status=status.HTTP_200_OK)
+
+        if is_typing:
+            TYPING_STATUS[(s_id, r_id)] = time.time()
+        else:
+            TYPING_STATUS.pop((s_id, r_id), None)
+
+        return Response({'status': 'ok'}, status=status.HTTP_200_OK)
+
+
+# ==================== WebRTC Audio / Video Calls ====================
+
+CALL_SESSIONS = {}
+
+
+def prune_old_calls():
+    now = time.time()
+    to_remove = []
+    for cid, c in CALL_SESSIONS.items():
+        age = now - c.get('updated_at', now)
+        if c['status'] in ('ended', 'rejected') and age > 15:
+            to_remove.append(cid)
+        elif age > 3600:
+            to_remove.append(cid)
+    for cid in to_remove:
+        CALL_SESSIONS.pop(cid, None)
+
+
+class StartCallView(APIView):
+    authentication_classes = []
+
+    def post(self, request):
+        prune_old_calls()
+        caller_id = request.data.get('caller_id')
+        caller_name = (request.data.get('caller_name') or '').strip()
+        callee_id = request.data.get('callee_id')
+        callee_name = (request.data.get('callee_name') or '').strip()
+        call_type = request.data.get('call_type', 'audio')
+        offer = request.data.get('offer')
+
+        if call_type not in ('audio', 'video'):
+            call_type = 'audio'
+
+        if not caller_id or not callee_id or not offer:
+            return Response(
+                {'error': 'Brak wymaganych danych do rozpoczęcia połączenia.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # End any previous active/ringing calls involving caller or callee
+        for c in CALL_SESSIONS.values():
+            if c['status'] in ('ringing', 'active') and (
+                c['caller_id'] in (int(caller_id), int(callee_id))
+                or c['callee_id'] in (int(caller_id), int(callee_id))
+            ):
+                c['status'] = 'ended'
+                c['updated_at'] = time.time()
+
+        call_id = str(uuid.uuid4())
+        session = {
+            'call_id': call_id,
+            'caller_id': int(caller_id),
+            'caller_name': caller_name or 'Użytkownik',
+            'callee_id': int(callee_id),
+            'callee_name': callee_name or 'Rozmówca',
+            'call_type': call_type,
+            'status': 'ringing',
+            'offer': offer,
+            'answer': None,
+            'caller_candidates': [],
+            'callee_candidates': [],
+            'updated_at': time.time(),
+        }
+        CALL_SESSIONS[call_id] = session
+        return Response(session, status=status.HTTP_201_CREATED)
+
+
+class ActiveCallView(APIView):
+    authentication_classes = []
+
+    def get(self, request):
+        prune_old_calls()
+        user_id = (request.query_params.get('user_id') or '').strip()
+        call_id = (request.query_params.get('call_id') or '').strip()
+
+        if call_id and call_id in CALL_SESSIONS:
+            return Response({'call': CALL_SESSIONS[call_id]}, status=status.HTTP_200_OK)
+
+        if not user_id.isdigit():
+            return Response({'call': None}, status=status.HTTP_200_OK)
+
+        uid = int(user_id)
+        matching = [
+            c for c in CALL_SESSIONS.values()
+            if (c['caller_id'] == uid or c['callee_id'] == uid)
+            and c['status'] in ('ringing', 'active')
+        ]
+        if not matching:
+            return Response({'call': None}, status=status.HTTP_200_OK)
+
+        matching.sort(key=lambda x: x['updated_at'], reverse=True)
+        return Response({'call': matching[0]}, status=status.HTTP_200_OK)
+
+
+class AnswerCallView(APIView):
+    authentication_classes = []
+
+    def post(self, request, call_id):
+        session = CALL_SESSIONS.get(call_id)
+        if not session:
+            return Response({'error': 'Połączenie nie istnieje lub wygasło.'}, status=status.HTTP_404_NOT_FOUND)
+        answer = request.data.get('answer')
+        if not answer:
+            return Response({'error': 'Brak odpowiedzi SDP.'}, status=status.HTTP_400_BAD_REQUEST)
+        session['answer'] = answer
+        session['status'] = 'active'
+        session['updated_at'] = time.time()
+        return Response(session, status=status.HTTP_200_OK)
+
+
+class CallCandidateView(APIView):
+    authentication_classes = []
+
+    def post(self, request, call_id):
+        session = CALL_SESSIONS.get(call_id)
+        if not session:
+            return Response({'status': 'ignored'}, status=status.HTTP_200_OK)
+        role = request.data.get('role', 'caller')
+        candidate = request.data.get('candidate')
+        if candidate:
+            if role == 'caller':
+                session['caller_candidates'].append(candidate)
+            else:
+                session['callee_candidates'].append(candidate)
+            session['updated_at'] = time.time()
+        return Response({'status': 'ok'}, status=status.HTTP_200_OK)
+
+
+class EndCallView(APIView):
+    authentication_classes = []
+
+    def post(self, request, call_id):
+        session = CALL_SESSIONS.get(call_id)
+        if not session:
+            return Response({'status': 'ok'}, status=status.HTTP_200_OK)
+        action = request.data.get('action', 'end')
+        session['status'] = 'rejected' if action == 'reject' else 'ended'
+        session['updated_at'] = time.time()
+        return Response({'status': session['status']}, status=status.HTTP_200_OK)
+
+
+
+
+
+from .models import JamRoom, PerformanceRecording, SynthPreset
+from .serializers import (
+    JamRoomSerializer, 
+    PerformanceRecordingSerializer, 
+    SynthPresetSerializer
+)
+
+def generate_room_code():
+    chars = string.ascii_uppercase + string.digits
+    return f"JAM-{''.join(random.choices(chars, k=5))}"
+
+class StatusView(APIView):
+    """
+    Returns server health, database connection info (PostgreSQL vs SQLite),
+    and counts of stored records.
+    """
+    def get(self, request):
+        db_engine = settings.DATABASES['default']['ENGINE'].split('.')[-1]
+        is_postgres = 'postgres' in db_engine.lower()
+        
+        return Response({
+            'status': 'healthy',
+            'database': {
+                'engine': db_engine,
+                'is_postgresql': is_postgres,
+                'name': str(settings.DATABASES['default']['NAME']),
+                'host': str(settings.DATABASES['default'].get('HOST', 'localhost')),
+            },
+            'counts': {
+                'active_rooms': JamRoom.objects.filter(is_active=True).count(),
+                'recordings': PerformanceRecording.objects.count(),
+                'presets': SynthPreset.objects.count(),
+            },
+            'webrtc_support': 'enabled',
+            'version': '1.0.0-thesis'
+        })
+
+class FigmaTokensView(APIView):
+    """
+    Exposes Figma Design System tokens (colors, dimensions, typography, key specs)
+    for inspection and export to Figma Tokens Studio.
+    """
+    def get(self, request):
+        tokens = {
+            "$schema": "https://design-tokens.github.io/community-group/format/",
+            "pianoDimensions": {
+                "octaves": {"value": 2, "type": "number"},
+                "totalKeys": {"value": 24, "type": "number"},
+                "whiteKeyWidth": {"value": "48px", "type": "dimension"},
+                "whiteKeyHeight": {"value": "220px", "type": "dimension"},
+                "blackKeyWidth": {"value": "28px", "type": "dimension"},
+                "blackKeyHeight": {"value": "136px", "type": "dimension"},
+                "keyCornerRadius": {"value": "0 0 6px 6px", "type": "borderRadius"},
+                "feltStripHeight": {"value": "8px", "type": "dimension"}
+            },
+            "colors": {
+                "woodCasing": {"value": "#18141d", "type": "color"},
+                "feltStrip": {"value": "#dc2626", "type": "color"},
+                "whiteKey": {
+                    "idle": {"value": "#fdfdfd", "type": "color"},
+                    "hover": {"value": "#f1f5f9", "type": "color"},
+                    "active": {"value": "#fef08a", "type": "color"}
+                },
+                "blackKey": {
+                    "idle": {"value": "#1e293b", "type": "color"},
+                    "hover": {"value": "#334155", "type": "color"},
+                    "active": {"value": "#eab308", "type": "color"}
+                },
+                "accentGold": {"value": "#f59e0b", "type": "color"},
+                "accentCyan": {"value": "#06b6d4", "type": "color"},
+                "neonWebRTC": {"value": "#10b981", "type": "color"}
+            },
+            "typography": {
+                "keyLabelFont": {"value": "Inter, sans-serif", "type": "fontFamily"},
+                "shortcutFont": {"value": "JetBrains Mono, monospace", "type": "fontFamily"},
+                "displayFont": {"value": "system-ui, sans-serif", "type": "fontFamily"}
+            }
+        }
+        return Response(tokens)
+
+# ==================== WebRTC Jam Rooms ====================
+
+class CreateRoomView(APIView):
+    def post(self, request):
+        host_name = request.data.get('host_name', 'Host Pianist')
+        host_offer = request.data.get('offer', None)
+        
+        # Unique room code
+        code = generate_room_code()
+        while JamRoom.objects.filter(room_code=code).exists():
+            code = generate_room_code()
+            
+        room = JamRoom.objects.create(
+            room_code=code,
+            host_name=host_name,
+            host_offer=host_offer,
+            host_candidates=[],
+            guest_candidates=[],
+            is_active=True
+        )
+        return Response(JamRoomSerializer(room).data, status=status.HTTP_201_CREATED)
+
+class RoomDetailView(APIView):
+    def get(self, request, room_code):
+        room = get_object_or_404(JamRoom, room_code=room_code.upper())
+        return Response(JamRoomSerializer(room).data)
+
+    def delete(self, request, room_code):
+        room = get_object_or_404(JamRoom, room_code=room_code.upper())
+        room.delete()
+        return Response({"message": "Room deleted"}, status=status.HTTP_204_NO_CONTENT)
+
+class JoinRoomAnswerView(APIView):
+    """Guest submits SDP answer to connect with host."""
+    def post(self, request, room_code):
+        room = get_object_or_404(JamRoom, room_code=room_code.upper())
+        guest_name = request.data.get('guest_name', 'Guest Pianist')
+        guest_answer = request.data.get('answer', None)
+        
+        room.guest_name = guest_name
+        room.guest_answer = guest_answer
+        room.save()
+        return Response(JamRoomSerializer(room).data)
+
+class AddCandidateView(APIView):
+    """Submits an ICE candidate from either host or guest."""
+    def post(self, request, room_code):
+        room = get_object_or_404(JamRoom, room_code=room_code.upper())
+        role = request.data.get('role', 'host')
+        candidate = request.data.get('candidate')
+        
+        if not candidate:
+            return Response({"error": "No candidate provided"}, status=status.HTTP_400_BAD_REQUEST)
+            
+        if role == 'host':
+            candidates = room.host_candidates or []
+            candidates.append(candidate)
+            room.host_candidates = candidates
+        else:
+            candidates = room.guest_candidates or []
+            candidates.append(candidate)
+            room.guest_candidates = candidates
+            
+        room.save()
+        return Response({"status": "candidate added", "total": len(candidates)})
+
+class ResetRoomView(APIView):
+    def post(self, request, room_code):
+        room = get_object_or_404(JamRoom, room_code=room_code.upper())
+        room.host_offer = None
+        room.guest_answer = None
+        room.host_candidates = []
+        room.guest_candidates = []
+        room.save()
+        return Response(JamRoomSerializer(room).data)
+
+
+# ==================== Performance Recordings ====================
+
+class RecordingListCreateView(APIView):
+    def get(self, request):
+        recordings = PerformanceRecording.objects.all()[:50]
+        return Response(PerformanceRecordingSerializer(recordings, many=True).data)
+
+    def post(self, request):
+        serializer = PerformanceRecordingSerializer(data=request.data)
+        if serializer.is_valid():
+            recording = serializer.save()
+            return Response(PerformanceRecordingSerializer(recording).data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+class RecordingDetailView(APIView):
+    def get(self, request, pk):
+        recording = get_object_or_404(PerformanceRecording, pk=pk)
+        return Response(PerformanceRecordingSerializer(recording).data)
+
+    def delete(self, request, pk):
+        recording = get_object_or_404(PerformanceRecording, pk=pk)
+        recording.delete()
+        return Response({"message": "Recording deleted"}, status=status.HTTP_204_NO_CONTENT)
+
+class ExportRecordingView(APIView):
+    """Export recording as downloadable JSON melody file."""
+    def get(self, request, pk):
+        recording = get_object_or_404(PerformanceRecording, pk=pk)
+        payload = {
+            "title": recording.title,
+            "performer": recording.performer,
+            "preset": recording.preset_name,
+            "tempo": recording.tempo,
+            "duration": recording.duration_seconds,
+            "note_count": recording.total_notes,
+            "created_at": recording.created_at.isoformat(),
+            "notes": recording.notes_data
+        }
+        response = HttpResponse(
+            json.dumps(payload, indent=2), 
+            content_type="application/json"
+        )
+        response['Content-Disposition'] = f'attachment; filename="{recording.title.replace(" ", "_")}.melody.json"'
+        return response
+
+
+# ==================== Synthesizer Presets ====================
+
+class PresetListCreateView(APIView):
+    def get(self, request):
+        # Auto seed if empty
+        if not SynthPreset.objects.exists():
+            default_presets = [
+                {
+                    "name": "Concert Grand",
+                    "description": "Warm, resonant acoustic grand piano with natural decay",
+                    "synth_type": "PolySynth",
+                    "oscillator_type": "triangle",
+                    "attack": 0.005,
+                    "decay": 1.4,
+                    "sustain": 0.25,
+                    "release": 1.2,
+                    "filter_cutoff": 4200.0,
+                    "reverb_wet": 0.35,
+                    "chorus_wet": 0.08,
+                    "distortion_wet": 0.0,
+                    "volume": -4.0,
+                    "is_builtin": True
+                },
+                {
+                    "name": "Electric Rhodes",
+                    "description": "Soulful 70s vintage electric piano with chorus",
+                    "synth_type": "FMSynth",
+                    "oscillator_type": "sine",
+                    "attack": 0.01,
+                    "decay": 1.8,
+                    "sustain": 0.4,
+                    "release": 1.5,
+                    "filter_cutoff": 2800.0,
+                    "reverb_wet": 0.4,
+                    "chorus_wet": 0.35,
+                    "distortion_wet": 0.05,
+                    "volume": -3.0,
+                    "is_builtin": True
+                },
+                {
+                    "name": "80s Analog Poly",
+                    "description": "Lush vintage synthesizer with wide saw chorus",
+                    "synth_type": "PolySynth",
+                    "oscillator_type": "sawtooth",
+                    "attack": 0.04,
+                    "decay": 0.8,
+                    "sustain": 0.7,
+                    "release": 2.0,
+                    "filter_cutoff": 3200.0,
+                    "reverb_wet": 0.5,
+                    "chorus_wet": 0.45,
+                    "distortion_wet": 0.02,
+                    "volume": -5.0,
+                    "is_builtin": True
+                },
+                {
+                    "name": "Celestial Pluck",
+                    "description": "Bright percussive key pluck with cathedral reverb",
+                    "synth_type": "AMSynth",
+                    "oscillator_type": "square",
+                    "attack": 0.001,
+                    "decay": 0.6,
+                    "sustain": 0.1,
+                    "release": 0.8,
+                    "filter_cutoff": 5000.0,
+                    "reverb_wet": 0.65,
+                    "chorus_wet": 0.2,
+                    "distortion_wet": 0.0,
+                    "volume": -4.0,
+                    "is_builtin": True
+                },
+                {
+                    "name": "Deep Organ",
+                    "description": "Classic rotary gospel/jazz tonewheel organ",
+                    "synth_type": "PolySynth",
+                    "oscillator_type": "sine",
+                    "attack": 0.01,
+                    "decay": 0.2,
+                    "sustain": 0.95,
+                    "release": 0.2,
+                    "filter_cutoff": 6000.0,
+                    "reverb_wet": 0.3,
+                    "chorus_wet": 0.5,
+                    "distortion_wet": 0.08,
+                    "volume": -5.0,
+                    "is_builtin": True
+                }
+            ]
+            for p in default_presets:
+                SynthPreset.objects.create(**p)
+
+        presets = SynthPreset.objects.all()
+        return Response(SynthPresetSerializer(presets, many=True).data)
+
+    def post(self, request):
+        serializer = SynthPresetSerializer(data=request.data)
+        if serializer.is_valid():
+            preset = serializer.save(is_builtin=False)
+            return Response(SynthPresetSerializer(preset).data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

@@ -1,0 +1,426 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import PianoKeyboard from './components/PianoKeyboard';
+import NexusControls from './components/NexusControls';
+import HomePage from './components/HomePage';
+import AuthPage from './components/AuthPage';
+import MaterialsPage from './components/MaterialsPage';
+import ContactPage from './components/ContactPage';
+import CallWindow from './components/CallWindow';
+import SheetMusicStand from './components/SheetMusicStand';
+
+import { soundEngine } from './audio/soundEngine';
+import { PeerManager } from './webrtc/peerManager';
+
+import { Piano, Home, LogIn, User, FileText, ArrowLeft, MessageSquare, Sun, Moon } from 'lucide-react';
+
+const PAGE_TO_PATH = {
+  home: '/',
+  consultations: '/consultations',
+  piano: '/piano',
+  materials: '/materials',
+  contact: '/contact',
+  call: '/call',
+  auth: '/auth',
+};
+
+const PATH_TO_PAGE = {
+  '/': 'home',
+  '/consultations': 'consultations',
+  '/piano': 'piano',
+  '/materials': 'materials',
+  '/contact': 'contact',
+  '/call': 'call',
+  '/auth': 'auth',
+};
+
+const PROTECTED_PAGES = new Set(['consultations', 'piano', 'materials', 'contact', 'call']);
+
+function getPageFromPathname(pathname) {
+  const normalized = (pathname || '/').replace(/\/+$/, '') || '/';
+  return PATH_TO_PAGE[normalized] || 'home';
+}
+
+export default function App() {
+  // Theme state: 'dark' | 'light' (persisted in localStorage)
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem('piano_theme');
+      return saved === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'light') {
+      root.classList.remove('dark');
+      root.classList.add('light');
+    } else {
+      root.classList.remove('light');
+      root.classList.add('dark');
+    }
+    try {
+      localStorage.setItem('piano_theme', theme);
+    } catch {}
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
+
+  // Logged-in user state (persisted in localStorage)
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem('piano_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  // Active page state synchronized with URL path: '/' | '/piano' | '/materials' | '/auth'
+  const [currentPage, setCurrentPage] = useState(() => {
+    if (typeof window === 'undefined') return 'home';
+    const requestedPage = getPageFromPathname(window.location.pathname);
+    let hasUser = false;
+    try {
+      hasUser = Boolean(localStorage.getItem('piano_user'));
+    } catch {}
+    if (PROTECTED_PAGES.has(requestedPage) && !hasUser) {
+      window.history.replaceState({}, '', PAGE_TO_PATH.auth);
+      return 'auth';
+    }
+    return requestedPage;
+  });
+
+  const navigateTo = useCallback((page, { replace = false } = {}) => {
+    const targetPage = PROTECTED_PAGES.has(page) && !currentUser ? 'auth' : page;
+    const targetPath = PAGE_TO_PATH[targetPage] || '/';
+    const prevPage = currentPage;
+    setCurrentPage(targetPage);
+    if (typeof window !== 'undefined' && window.location.pathname !== targetPath) {
+      const nextState = { page: targetPage, from: prevPage };
+      if (replace) {
+        window.history.replaceState(nextState, '', targetPath);
+      } else {
+        window.history.pushState(nextState, '', targetPath);
+      }
+    }
+  }, [currentUser, currentPage]);
+
+  // Ensure initial history entry carries state & handle Browser Back / Forward
+  useEffect(() => {
+    if (typeof window !== 'undefined' && !window.history.state?.page) {
+      window.history.replaceState(
+        { page: currentPage },
+        '',
+        (PAGE_TO_PATH[currentPage] || window.location.pathname) + window.location.search
+      );
+    }
+
+    const handlePopState = (event) => {
+      const requestedPage =
+        (event.state && event.state.page) || getPageFromPathname(window.location.pathname);
+      if (PROTECTED_PAGES.has(requestedPage) && !currentUser) {
+        window.history.replaceState({ page: 'auth' }, '', PAGE_TO_PATH.auth);
+        setCurrentPage('auth');
+        return;
+      }
+      setCurrentPage(requestedPage);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [currentUser]);
+
+  const handleBackToHome = useCallback(() => {
+    if (typeof window !== 'undefined' && window.history.state?.from === 'home') {
+      window.history.back();
+    } else {
+      navigateTo('home');
+    }
+  }, [navigateTo]);
+
+  const handleAuthSuccess = (user) => {
+    setCurrentUser(user);
+    try {
+      localStorage.setItem('piano_user', JSON.stringify(user));
+    } catch {}
+    setCurrentPage('home');
+    if (typeof window !== 'undefined') {
+      window.history.replaceState({ page: 'home' }, '', PAGE_TO_PATH.home);
+    }
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    if (PROTECTED_PAGES.has(currentPage)) {
+      setCurrentPage('home');
+      if (typeof window !== 'undefined') {
+        window.history.replaceState({ page: 'home' }, '', PAGE_TO_PATH.home);
+      }
+    }
+    try {
+      localStorage.removeItem('piano_user');
+    } catch {}
+  };
+
+  // Piano Octave & Key States
+  const [baseOctave, setBaseOctave] = useState(3);
+  const [activeLocalNotes, setActiveLocalNotes] = useState(new Set());
+  const [activePeerNotes, setActivePeerNotes] = useState(new Set());
+
+  // NexusUI Volume
+  const [volume, setVolume] = useState(0.8);
+
+  // Peer Manager instance for WebRTC
+  const peerManagerRef = useRef(null);
+
+  // WebRTC initialization (seamless background synchronization)
+  useEffect(() => {
+    const pm = new PeerManager({
+      onPeerNoteDown: (note) => {
+        soundEngine.playNote(note);
+        setActivePeerNotes(prev => new Set(prev).add(note));
+      },
+      onPeerNoteUp: (note) => {
+        soundEngine.releaseNote(note);
+        setActivePeerNotes(prev => {
+          const next = new Set(prev);
+          next.delete(note);
+          return next;
+        });
+      },
+    });
+
+    peerManagerRef.current = pm;
+    return () => pm.cleanup();
+  }, []);
+
+  // Play note handler
+  const handleNoteDown = useCallback((pitch) => {
+    soundEngine.playNote(pitch);
+    setActiveLocalNotes(prev => new Set(prev).add(pitch));
+
+    if (peerManagerRef.current) {
+      peerManagerRef.current.broadcastDown(pitch);
+    }
+  }, []);
+
+  // Release note handler
+  const handleNoteUp = useCallback((pitch) => {
+    soundEngine.releaseNote(pitch);
+    setActiveLocalNotes(prev => {
+      const next = new Set(prev);
+      next.delete(pitch);
+      return next;
+    });
+
+    if (peerManagerRef.current) {
+      peerManagerRef.current.broadcastUp(pitch);
+    }
+  }, []);
+
+  // Dedicated standalone window for Audio/Video consultations
+  if (currentPage === 'call' && currentUser) {
+    return <CallWindow currentUser={currentUser} />;
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between font-sans selection:bg-amber-500 selection:text-black">
+      
+      {/* Clean Top Navigation Bar */}
+      <header className="border-b border-slate-800 bg-slate-900/95 backdrop-blur-md px-4 sm:px-8 py-3 sticky top-0 z-30 shadow-md">
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
+          
+          {/* Logo & Title */}
+          <div 
+            onClick={() => navigateTo('home')}
+            className="flex items-center gap-3 cursor-pointer select-none"
+          >
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow-lg shadow-amber-500/25 border border-amber-400/30">
+              <Piano className="w-6 h-6 text-slate-950" />
+            </div>
+            <div>
+              <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">
+                Practice Music Learning
+              </h1>
+            </div>
+          </div>
+
+          {/* Navigation Links */}
+          <nav className="flex items-center bg-slate-950/80 p-1 rounded-xl border border-slate-800 gap-1">
+            <button
+              type="button"
+              onClick={() => navigateTo('home')}
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                currentPage === 'home'
+                  ? 'bg-slate-800 text-amber-400 shadow-sm border border-slate-700/60'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+              }`}
+            >
+              <Home className="w-3.5 h-3.5" />
+              <span>Strona główna</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigateTo('auth')}
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                currentPage === 'auth'
+                  ? 'bg-slate-800 text-amber-400 shadow-sm border border-slate-700/60'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+              }`}
+            >
+              {currentUser ? (
+                <>
+                  <User className="w-3.5 h-3.5" />
+                  <span>{currentUser.username}</span>
+                </>
+              ) : (
+                <>
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Logowanie</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={theme === 'dark' ? 'Przełącz na motyw jasny' : 'Przełącz na motyw ciemny'}
+              aria-label={theme === 'dark' ? 'Przełącz na motyw jasny' : 'Przełącz na motyw ciemny'}
+              className="flex items-center justify-center p-1.5 rounded-lg text-slate-400 hover:text-amber-400 hover:bg-slate-900 transition-all cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
+            </button>
+          </nav>
+
+          {/* NexusUI Audio Controls (only on Piano view for logged-in users) */}
+          {currentPage === 'piano' && currentUser && (
+            <div className="flex items-center gap-3">
+              <NexusControls
+                volume={volume}
+                setVolume={setVolume}
+              />
+            </div>
+          )}
+
+        </div>
+      </header>
+
+      {/* Main Content Area */}
+      {(currentPage === 'home' || (currentPage === 'consultations' && currentUser)) && (
+        <HomePage
+          currentUser={currentUser}
+          showConsultationsView={currentPage === 'consultations'}
+          onOpenConsultations={() => navigateTo('consultations')}
+          onBackToHome={handleBackToHome}
+          onNavigateToAuth={() => navigateTo('auth')}
+          onNavigateToPiano={() => navigateTo('piano')}
+          onNavigateToMaterials={() => navigateTo('materials')}
+          onNavigateToContact={() => navigateTo('contact')}
+        />
+      )}
+
+      {currentPage === 'contact' && currentUser && (
+        <ContactPage
+          currentUser={currentUser}
+          onBackToHome={handleBackToHome}
+        />
+      )}
+
+      {currentPage === 'auth' && (
+        <AuthPage
+          currentUser={currentUser}
+          onAuthSuccess={handleAuthSuccess}
+          onLogout={handleLogout}
+          onBackHome={handleBackToHome}
+          onOpenMaterials={() => navigateTo('materials')}
+        />
+      )}
+
+      {currentPage === 'materials' && currentUser && (
+        <MaterialsPage
+          currentUser={currentUser}
+          onBackToHome={handleBackToHome}
+        />
+      )}
+
+      {currentPage === 'piano' && currentUser && (
+        <main className="flex-1 flex flex-col items-center justify-start px-4 sm:px-8 pt-4 pb-10 max-w-6xl w-full mx-auto space-y-6">
+          
+          <div className="w-full max-w-4xl">
+            <button
+              type="button"
+              onClick={handleBackToHome}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-amber-400 transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Wróć do sekcji</span>
+            </button>
+          </div>
+
+          {/* Okno z nutami z sekcji Materiały (kategoria: Nuty) */}
+          <SheetMusicStand />
+
+          {/* The Piano Keybed */}
+          <div className="w-full pt-2">
+            <PianoKeyboard
+              baseOctave={baseOctave}
+              setBaseOctave={setBaseOctave}
+              activeLocalNotes={activeLocalNotes}
+              activePeerNotes={activePeerNotes}
+              onNoteDown={handleNoteDown}
+              onNoteUp={handleNoteUp}
+            />
+          </div>
+
+          {/* Quick Keyboard Reference Card Below Piano */}
+          <div className="w-full max-w-4xl space-y-1.5">
+            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1">
+              Guide
+            </div>
+            <div className="w-full bg-slate-900/60 border border-slate-800 rounded-xl p-4 text-xs backdrop-blur-sm">
+              <div className="flex flex-wrap items-center justify-between gap-4 text-slate-400">
+                
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-slate-200">Lower Octave:</span>
+                  <span className="font-mono text-amber-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
+                    Z X C V B N M
+                  </span>
+                  <span className="text-[10px] text-slate-500">(Black: S D G H J)</span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-slate-200">Upper Octave:</span>
+                  <span className="font-mono text-amber-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
+                    Q W E R T Y U I
+                  </span>
+                  <span className="text-[10px] text-slate-500">(Black: 2 3 5 6 7)</span>
+                </div>
+
+                <div className="flex items-center gap-2 text-[11px]">
+                  <span className="font-bold text-slate-300">Octave Shift:</span>
+                  <kbd className="px-1.5 py-0.5 bg-slate-800 text-amber-400 rounded border border-slate-700 font-mono text-[10px]">
+                    [
+                  </kbd>
+                  <kbd className="px-1.5 py-0.5 bg-slate-800 text-amber-400 rounded border border-slate-700 font-mono text-[10px]">
+                    ]
+                  </kbd>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+        </main>
+      )}
+
+    </div>
+  );
+}

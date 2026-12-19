@@ -1,0 +1,61 @@
+{
+  "name": "2-Octave Web Piano Design System",
+  "version": "1.0.0",
+  "author": "Antigravity Engineering",
+  "tokens": {
+    "color": {
+      "surface": {
+        "chassis-base": { "value": "#131118", "type": "color", "description": "Dark mahogany obsidian piano chassis" },
+        "chassis-panel": { "value": "#1f1b24", "type": "color", "description": "NexusUI and synthesizer control deck" },
+        "felt-rail": { "value": "#dc2626", "type": "color", "description": "Authentic acoustic piano crimson felt cushion" },
+        "keybed-trough": { "value": "#0a0a0c", "type": "color", "description": "Recessed cavity behind keys" }
+      },
+      "keys": {
+        "white-idle": { "value": "#fdfdfd", "type": "color" },
+        "white-hover": { "value": "#f1f5f9", "type": "color" },
+        "white-pressed-local": { "value": "#fef08a", "type": "color", "description": "Warm amber glow on local key depression" },
+        "white-pressed-peer": { "value": "#6ee7b7", "type": "color", "description": "Emerald glow on WebRTC peer note" },
+        "black-idle": { "value": "#1e293b", "type": "color" },
+        "black-hover": { "value": "#334155", "type": "color" },
+        "black-pressed-local": { "value": "#eab308", "type": "color" },
+        "black-pressed-peer": { "value": "#10b981", "type": "color" }
+      },
+      "accent": {
+        "amber-gold": { "value": "#f59e0b", "type": "color" },
+        "cyber-cyan": { "value": "#06b6d4", "type": "color" },
+        "recording-crimson": { "value": "#ef4444", "type": "color" },
+        "webrtc-emerald": { "value": "#10b981", "type": "color" }
+      }
+    },
+    "dimension": {
+      "keyboard": {
+        "octaves": { "value": 2, "type": "number" },
+        "semitones": { "value": 24, "type": "number" },
+        "whiteKeyWidth": { "value": "48px", "type": "dimension" },
+        "whiteKeyHeight": { "value": "220px", "type": "dimension" },
+        "blackKeyWidth": { "value": "28px", "type": "dimension" },
+        "blackKeyHeight": { "value": "136px", "type": "dimension" },
+        "feltRailHeight": { "value": "8px", "type": "dimension" },
+        "chassisPadding": { "value": "16px", "type": "dimension" },
+        "whiteKeyBorderRadius": { "value": "0px 0px 6px 6px", "type": "borderRadius" },
+        "blackKeyBorderRadius": { "value": "0px 0px 4px 4px", "type": "borderRadius" }
+      },
+      "controls": {
+        "dialSize": { "value": "64px", "type": "dimension" },
+        "displayHeight": { "value": "90px", "type": "dimension" }
+      }
+    },
+    "elevation": {
+      "whiteKeyIdle": { "value": "0 8px 12px rgba(0,0,0,0.35), inset 0 2px 0 #ffffff", "type": "boxShadow" },
+      "whiteKeyPressed": { "value": "0 2px 4px rgba(0,0,0,0.5), inset 0 3px 6px rgba(0,0,0,0.2)", "type": "boxShadow" },
+      "blackKeyIdle": { "value": "2px 6px 8px rgba(0,0,0,0.8), inset 0 1px 1px rgba(255,255,255,0.2)", "type": "boxShadow" },
+      "blackKeyPressed": { "value": "1px 2px 3px rgba(0,0,0,0.9), inset 0 2px 4px rgba(0,0,0,0.6)", "type": "boxShadow" }
+    },
+    "typography": {
+      "keyNoteName": { "fontFamily": "Inter, sans-serif", "fontSize": "11px", "fontWeight": "600" },
+      "keyShortcutBadge": { "fontFamily": "JetBrains Mono, monospace", "fontSize": "11px", "fontWeight": "700" },
+      "headerTitle": { "fontFamily": "Inter, sans-serif", "fontSize": "22px", "fontWeight": "700" }
+    }
+  }
+}
+

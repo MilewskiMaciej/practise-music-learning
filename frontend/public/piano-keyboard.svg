@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 380" width="760" height="380" style="background:#0f0d13; font-family: 'Inter', system-ui, sans-serif;">
+  <defs>
+    <!-- Gradients -->
+    <linearGradient id="chassisGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2a2333"/>
+      <stop offset="100%" stop-color="#14111a"/>
+    </linearGradient>
+    <linearGradient id="feltGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ef4444"/>
+      <stop offset="100%" stop-color="#991b1b"/>
+    </linearGradient>
+    <linearGradient id="whiteKeyGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="85%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
+    </linearGradient>
+    <linearGradient id="blackKeyGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="15%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <filter id="keyShadow" x="-10%" y="0%" width="120%" height="115%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3" flood-opacity="0.35"/>
+    </filter>
+    <filter id="blackShadow" x="-20%" y="0%" width="140%" height="120%">
+      <feDropShadow dx="1" dy="5" stdDeviation="4" flood-opacity="0.7"/>
+    </filter>
+  </defs>
+
+  <!-- Piano Frame / Housing -->
+  <rect x="20" y="20" width="720" height="340" rx="14" fill="url(#chassisGrad)" stroke="#3b3247" stroke-width="2"/>
+  
+  <!-- Header / Badge -->
+  <text x="50" y="55" fill="#f59e0b" font-size="14" font-weight="700" letter-spacing="1.5">CONCERT GRAND 2-OCTAVE SYNTHESIZER</text>
+  <text x="680" y="55" fill="#94a3b8" font-size="11" font-weight="500" text-anchor="end">FIGMA DESIGN SYSTEM COMPONENT</text>
+  
+  <!-- NexusUI Control Deck Bar -->
+  <rect x="40" y="70" width="680" height="40" rx="6" fill="#181520" stroke="#2d2638" stroke-width="1"/>
+  <circle cx="80" cy="90" r="12" fill="#252033" stroke="#f59e0b" stroke-width="2"/>
+  <text x="100" y="94" fill="#cbd5e1" font-size="11" font-weight="600">VOLUME</text>
+  <circle cx="210" cy="90" r="12" fill="#252033" stroke="#06b6d4" stroke-width="2"/>
+  <text x="230" y="94" fill="#cbd5e1" font-size="11" font-weight="600">REVERB</text>
+  <circle cx="340" cy="90" r="12" fill="#252033" stroke="#a855f7" stroke-width="2"/>
+  <text x="360" y="94" fill="#cbd5e1" font-size="11" font-weight="600">CHORUS</text>
+  <circle cx="470" cy="90" r="12" fill="#252033" stroke="#10b981" stroke-width="2"/>
+  <text x="490" y="94" fill="#cbd5e1" font-size="11" font-weight="600">FILTER</text>
+  <rect x="600" y="80" width="100" height="20" rx="4" fill="#10b981" fill-opacity="0.15" stroke="#10b981" stroke-width="1"/>
+  <text x="650" y="94" fill="#34d399" font-size="10" font-weight="700" text-anchor="middle">WEBRTC ONLINE</text>
+
+  <!-- Crimson Acoustic Felt Strip -->
+  <rect x="50" y="118" width="660" height="7" fill="url(#feltGrad)"/>
+
+  <!-- Keybed Group: Offset (50, 125) -->
+  <g transform="translate(50, 125)">
+    <!-- 15 White Keys (C3 to C5) -->
+    <!-- Octave 1: C3 D3 E3 F3 G3 A3 B3 -->
+    <rect x="0" y="0" width="43" height="200" rx="4" fill="url(#whiteKeyGrad)" stroke="#cbd5e1" stroke-width="1" filter="url(#keyShadow)"/>
+    <rect x="44" y="0" width="43" height="200" rx="4" fill="url(#whiteKeyGrad)" stroke="#cbd5e1" stroke-width="1" filter="url(#keyShadow)"/>
+    <rect x="88" y="0" width="43" height="200" rx="4" fill="url(#whiteKeyGrad)" stroke="#cbd5e1" stroke-width="1" filter="url(#keyShadow)"/>
+    <rect x="132" y="0" width="43" height="200" rx="4" fill="url(#whiteKeyGrad)" stroke="#cbd5e1" stroke-width="1" filter="url(#keyShadow)"/>
+    <rect x="176" y="0" width="43" height="200" rx="4" fill="url(#whiteKeyGrad)" stroke="#cbd5e1" stroke-width="1" filter="url(#keyShadow)"/>
+    <rect x="220" y="0" width="43" height="200" rx="4" fill="url(#whiteKeyGrad)" stroke="#cbd5e1" stroke-width="1" filter="url(#keyShadow)"/>
+    <rect x="264" y="0" width="43" height="200" rx="4" fill="url(#whiteKeyGrad)" stroke="#cbd5e1" stroke-width="1" filter="url(#keyShadow)"/>
+    
+    <!-- Octave 2: C4 D4 E4 F4 G4 A4 B4 -->
+    <rect x="308" y="0" width="43" height="200" rx="4" fill="url(#whiteKeyGrad)" stroke="#cbd5e1" stroke-width="1" filter="url(#keyShadow)"/>
+    <rect x="352" y="0" width="43" height="200" rx="4" fill="url(#whiteKeyGrad)" stroke="#cbd5e1" stroke-width="1" filter="url(#keyShadow)"/>
+    <rect x="396" y="0" width="43" height="200" rx="4" fill="url(#whiteKeyGrad)" stroke="#cbd5e1" stroke-width="1" filter="url(#keyShadow)"/>
+    <rect x="440" y="0" width="43" height="200" rx="4" fill="url(#whiteKeyGrad)" stroke="#cbd5e1" stroke-width="1" filter="url(#keyShadow)"/>
+    <rect x="484" y="0" width="43" height="200" rx="4" fill="url(#whiteKeyGrad)" stroke="#cbd5e1" stroke-width="1" filter="url(#keyShadow)"/>
+    <rect x="528" y="0" width="43" height="200" rx="4" fill="url(#whiteKeyGrad)" stroke="#cbd5e1" stroke-width="1" filter="url(#keyShadow)"/>
+    <rect x="572" y="0" width="43" height="200" rx="4" fill="url(#whiteKeyGrad)" stroke="#cbd5e1" stroke-width="1" filter="url(#keyShadow)"/>
+
+    <!-- High C5 -->
+    <rect x="616" y="0" width="43" height="200" rx="4" fill="url(#whiteKeyGrad)" stroke="#cbd5e1" stroke-width="1" filter="url(#keyShadow)"/>
+
+    <!-- 10 Black Keys (C#3, D#3, F#3, G#3, A#3, C#4, D#4, F#4, G#4, A#4) -->
+    <!-- Octave 1 Black Keys -->
+    <rect x="29" y="0" width="28" height="125" rx="3" fill="url(#blackKeyGrad)" filter="url(#blackShadow)"/>
+    <rect x="73" y="0" width="28" height="125" rx="3" fill="url(#blackKeyGrad)" filter="url(#blackShadow)"/>
+    <rect x="161" y="0" width="28" height="125" rx="3" fill="url(#blackKeyGrad)" filter="url(#blackShadow)"/>
+    <rect x="205" y="0" width="28" height="125" rx="3" fill="url(#blackKeyGrad)" filter="url(#blackShadow)"/>
+    <rect x="249" y="0" width="28" height="125" rx="3" fill="url(#blackKeyGrad)" filter="url(#blackShadow)"/>
+
+    <!-- Octave 2 Black Keys -->
+    <rect x="337" y="0" width="28" height="125" rx="3" fill="url(#blackKeyGrad)" filter="url(#blackShadow)"/>
+    <rect x="381" y="0" width="28" height="125" rx="3" fill="url(#blackKeyGrad)" filter="url(#blackShadow)"/>
+    <rect x="469" y="0" width="28" height="125" rx="3" fill="url(#blackKeyGrad)" filter="url(#blackShadow)"/>
+    <rect x="513" y="0" width="28" height="125" rx="3" fill="url(#blackKeyGrad)" filter="url(#blackShadow)"/>
+    <rect x="557" y="0" width="28" height="125" rx="3" fill="url(#blackKeyGrad)" filter="url(#blackShadow)"/>
+
+    <!-- Labels for White Keys: Note & Keyboard Shortcut -->
+    <g font-size="10" font-weight="700" fill="#475569" text-anchor="middle">
+      <!-- Octave 1 -->
+      <text x="21" y="172">C3</text><text x="21" y="188" fill="#d97706" font-family="monospace">Z</text>
+      <text x="65" y="172">D3</text><text x="65" y="188" fill="#d97706" font-family="monospace">X</text>
+      <text x="109" y="172">E3</text><text x="109" y="188" fill="#d97706" font-family="monospace">C</text>
+      <text x="153" y="172">F3</text><text x="153" y="188" fill="#d97706" font-family="monospace">V</text>
+      <text x="197" y="172">G3</text><text x="197" y="188" fill="#d97706" font-family="monospace">B</text>
+      <text x="241" y="172">A3</text><text x="241" y="188" fill="#d97706" font-family="monospace">N</text>
+      <text x="285" y="172">B3</text><text x="285" y="188" fill="#d97706" font-family="monospace">M</text>
+
+      <!-- Octave 2 -->
+      <text x="329" y="172">C4</text><text x="329" y="188" fill="#0284c7" font-family="monospace">Q</text>
+      <text x="373" y="172">D4</text><text x="373" y="188" fill="#0284c7" font-family="monospace">W</text>
+      <text x="417" y="172">E4</text><text x="417" y="188" fill="#0284c7" font-family="monospace">E</text>
+      <text x="461" y="172">F4</text><text x="461" y="188" fill="#0284c7" font-family="monospace">R</text>
+      <text x="505" y="172">G4</text><text x="505" y="188" fill="#0284c7" font-family="monospace">T</text>
+      <text x="549" y="172">A4</text><text x="549" y="188" fill="#0284c7" font-family="monospace">Y</text>
+      <text x="593" y="172">B4</text><text x="593" y="188" fill="#0284c7" font-family="monospace">U</text>
+      <text x="637" y="172">C5</text><text x="637" y="188" fill="#0284c7" font-family="monospace">I</text>
+    </g>
+
+    <!-- Labels for Black Keys -->
+    <g font-size="9" font-weight="700" fill="#94a3b8" text-anchor="middle">
+      <text x="43" y="98">C#3</text><text x="43" y="112" fill="#fbbf24" font-family="monospace">S</text>
+      <text x="87" y="98">D#3</text><text x="87" y="112" fill="#fbbf24" font-family="monospace">D</text>
+      <text x="175" y="98">F#3</text><text x="175" y="112" fill="#fbbf24" font-family="monospace">G</text>
+      <text x="219" y="98">G#3</text><text x="219" y="112" fill="#fbbf24" font-family="monospace">H</text>
+      <text x="263" y="98">A#3</text><text x="263" y="112" fill="#fbbf24" font-family="monospace">J</text>
+
+      <text x="351" y="98">C#4</text><text x="351" y="112" fill="#38bdf8" font-family="monospace">2</text>
+      <text x="395" y="98">D#4</text><text x="395" y="112" fill="#38bdf8" font-family="monospace">3</text>
+      <text x="483" y="98">F#4</text><text x="483" y="112" fill="#38bdf8" font-family="monospace">5</text>
+      <text x="527" y="98">G#4</text><text x="527" y="112" fill="#38bdf8" font-family="monospace">6</text>
+      <text x="571" y="98">A#4</text><text x="571" y="112" fill="#38bdf8" font-family="monospace">7</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    @apply bg-slate-950 text-slate-100 antialiased selection:bg-amber-500 selection:text-black;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    overflow-x: hidden;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+}
+
+/* Custom styling for wooden piano casing, realistic key gradients, and glowing keybed */
+.piano-wood-casing {
+  background: linear-gradient(180deg, #1f1b24 0%, #121016 100%);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), inset 0 2px 4px rgba(255, 255, 255, 0.1);
+}
+
+.felt-strip {
+  background: linear-gradient(180deg, #b91c1c 0%, #7f1d1d 100%);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+
+/* Nexus UI overrides for high-contrast dark mode */
+.nexus-container svg {
+  display: block;
+  margin: 0 auto;
+}
+
+/* ==================== LIGHT THEME ==================== */
+html.light body {
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+
+html.light .bg-slate-950 {
+  background-color: #f8fafc;
+}
+
+html.light .bg-slate-950\/80,
+html.light .bg-slate-950\/70,
+html.light .bg-slate-950\/60,
+html.light .bg-slate-950\/40 {
+  background-color: #f1f5f9;
+}
+
+html.light .bg-slate-900,
+html.light .bg-slate-900\/95,
+html.light .bg-slate-900\/90,
+html.light .bg-slate-900\/80,
+html.light .bg-slate-900\/70,
+html.light .bg-slate-900\/60,
+html.light .bg-slate-900\/40 {
+  background-color: #ffffff;
+}
+
+html.light .bg-slate-800 {
+  background-color: #e2e8f0;
+}
+
+html.light .hover\:bg-slate-900:hover {
+  background-color: #f1f5f9;
+}
+
+html.light .hover\:bg-slate-800:hover,
+html.light .hover\:bg-slate-800\/80:hover {
+  background-color: #e2e8f0;
+}
+
+html.light .hover\:bg-slate-700:hover {
+  background-color: #cbd5e1;
+}
+
+html.light .border-slate-800,
+html.light .border-slate-800\/80,
+html.light .border-slate-800\/60 {
+  border-color: #e2e8f0;
+}
+
+html.light .border-slate-700,
+html.light .border-slate-700\/60 {
+  border-color: #cbd5e1;
+}
+
+html.light .hover\:border-slate-700:hover {
+  border-color: #94a3b8;
+}
+
+html.light .text-white:not(.bg-red-600):not([data-pitch] *) {
+  color: #0f172a;
+}
+
+html.light .text-slate-100:not([data-pitch] *),
+html.light .text-slate-200:not([data-pitch] *) {
+  color: #0f172a;
+}
+
+html.light .text-slate-300:not([data-pitch] *) {
+  color: #334155;
+}
+
+html.light .text-slate-400:not([data-pitch] *) {
+  color: #475569;
+}
+
+html.light .text-slate-500:not([data-pitch] *) {
+  color: #64748b;
+}
+
+html.light .text-slate-600:not([data-pitch] *) {
+  color: #94a3b8;
+}
+
+html.light .hover\:text-slate-200:hover,
+html.light .hover\:text-white:hover {
+  color: #0f172a;
+}
+
+html.light .text-amber-400:not([data-pitch] *) {
+  color: #d97706;
+}
+
+html.light .hover\:text-amber-400:hover {
+  color: #b45309;
+}
+
+html.light .text-red-300,
+html.light .text-red-200 {
+  color: #b91c1c;
+}
+
+html.light .text-emerald-300 {
+  color: #047857;
+}
+
+html.light .bg-red-950\/30,
+html.light .bg-red-950\/15 {
+  background-color: #fef2f2;
+}
+
+html.light input,
+html.light textarea,
+html.light select {
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+
+html.light .shadow-2xl {
+  box-shadow: 0 20px 40px -15px rgba(15, 23, 42, 0.12);
+}
+
+html.light .piano-wood-casing {
+  background: linear-gradient(180deg, #27222e 0%, #17141c 100%);
+  box-shadow: 0 20px 40px -12px rgba(15, 23, 42, 0.3), inset 0 2px 4px rgba(255, 255, 255, 0.1);
+}
+
+/* Keep piano keybed background dark so white/black keys look authentic */
+html.light .piano-wood-casing .bg-slate-950 {
+  background-color: #090d16;
+}
+
+/* Keep shortcut badges on white piano keys dark with amber text */
+html.light [data-pitch] .bg-slate-800 {
+  background-color: #1e293b;
+}
+html.light [data-pitch] .text-amber-400 {
+  color: #fbbf24;
+}
