@@ -14,28 +14,32 @@ import {
   Volume2,
 } from 'lucide-react';
 
-function buildRtcConfig() {
+async function getRtcConfig() {
   const iceServers = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:openrelay.metered.ca:80' },
-    {
-      urls: 'turn:openrelay.metered.ca:80',
-      username: 'openrelayproject',
-      credential: 'openrelayproject',
-    },
-    {
-      urls: 'turn:openrelay.metered.ca:443',
-      username: 'openrelayproject',
-      credential: 'openrelayproject',
-    },
-    {
-      urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-      username: 'openrelayproject',
-      credential: 'openrelayproject',
-    },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun3.l.google.com:19302' },
   ];
 
+  // Optional free Metered.ca TURN API (50GB/month free):
+  // Set VITE_METERED_DOMAIN (e.g. myapp.metered.live) & VITE_METERED_API_KEY on Render
+  const meteredDomain = (import.meta.env.VITE_METERED_DOMAIN || '').trim();
+  const meteredKey = (import.meta.env.VITE_METERED_API_KEY || '').trim();
+  if (meteredDomain && meteredKey) {
+    try {
+      const host = meteredDomain.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+      const res = await fetch(`https://${host}/api/v1/turn/credentials?apiKey=${encodeURIComponent(meteredKey)}`);
+      if (res.ok) {
+        const dynamicServers = await res.json();
+        if (Array.isArray(dynamicServers) && dynamicServers.length > 0) {
+          return { iceServers: [...dynamicServers, ...iceServers], iceCandidatePoolSize: 10 };
+        }
+      }
+    } catch {}
+  }
+
+  // Optional manual TURN server credentials
   if (import.meta.env.VITE_TURN_URL) {
     iceServers.unshift({
       urls: import.meta.env.VITE_TURN_URL,
@@ -50,7 +54,24 @@ function buildRtcConfig() {
   };
 }
 
-const RTC_CONFIG = buildRtcConfig();
+// Wait briefly for initial ICE candidates to be embedded directly in SDP offer/answer
+function waitForIceGathering(pc, timeoutMs = 1500) {
+  if (pc.iceGatheringState === 'complete') return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      pc.removeEventListener('icegatheringstatechange', onStateChange);
+      resolve();
+    }, timeoutMs);
+    const onStateChange = () => {
+      if (pc.iceGatheringState === 'complete') {
+        clearTimeout(timer);
+        pc.removeEventListener('icegatheringstatechange', onStateChange);
+        resolve();
+      }
+    };
+    pc.addEventListener('icegatheringstatechange', onStateChange);
+  });
+}
 
 function formatDuration(seconds) {
   const mins = String(Math.floor(seconds / 60)).padStart(2, '0');
@@ -253,7 +274,8 @@ export default function CallWindow({ currentUser }) {
           tryPlayElement(localVideoRef.current, false);
         }
 
-        const pc = new RTCPeerConnection(RTC_CONFIG);
+        const rtcConfig = await getRtcConfig();
+        const pc = new RTCPeerConnection(rtcConfig);
         pcRef.current = pc;
 
         stream.getTracks().forEach((track) => pc.addTrack(track, stream));
@@ -309,6 +331,7 @@ export default function CallWindow({ currentUser }) {
         if (mode === 'outgoing') {
           const offer = await pc.createOffer();
           await pc.setLocalDescription(offer);
+          await waitForIceGathering(pc, 1500);
 
           const res = await fetch(apiUrl('/api/calls/start/'), {
             method: 'POST',
@@ -319,7 +342,10 @@ export default function CallWindow({ currentUser }) {
               callee_id: Number(paramPeerId),
               callee_name: paramPeerName,
               call_type: callType,
-              offer: pc.localDescription,
+              offer: {
+                type: pc.localDescription.type,
+                sdp: pc.localDescription.sdp,
+              },
             }),
           });
           const session = await res.json();
@@ -371,11 +397,17 @@ export default function CallWindow({ currentUser }) {
 
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
+          await waitForIceGathering(pc, 1500);
 
           const ansRes = await fetch(apiUrl(`/api/calls/${session.call_id}/answer/`), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ answer: pc.localDescription }),
+            body: JSON.stringify({
+              answer: {
+                type: pc.localDescription.type,
+                sdp: pc.localDescription.sdp,
+              },
+            }),
           });
           if (!ansRes.ok) {
             stopMedia();
