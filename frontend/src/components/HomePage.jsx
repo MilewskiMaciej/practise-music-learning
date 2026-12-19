@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { apiUrl } from '../api';
+import { apiUrl, appPath } from '../api';
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -17,6 +17,9 @@ import {
   Piano,
   FileText,
   Bell,
+  Phone,
+  PhoneOff,
+  Video,
 } from 'lucide-react';
 
 const MONTH_NAMES_PL = [
@@ -117,6 +120,7 @@ export default function HomePage({
   const [receivedMessages, setReceivedMessages] = useState([]);
   const [hasLoadedMessages, setHasLoadedMessages] = useState(false);
   const [hasNewMessages, setHasNewMessages] = useState(false);
+  const [incomingCall, setIncomingCall] = useState(null);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -138,9 +142,10 @@ export default function HomePage({
       ];
       if (currentUser?.id) {
         requests.push(fetch(apiUrl(`/api/messages/?user_id=${currentUser.id}`), { cache: 'no-store' }));
+        requests.push(fetch(apiUrl(`/api/calls/active/?user_id=${currentUser.id}`), { cache: 'no-store' }));
       }
 
-      const [teachersRes, bookingsRes, messagesRes] = await Promise.all(requests);
+      const [teachersRes, bookingsRes, messagesRes, callRes] = await Promise.all(requests);
 
       if (teachersRes.ok) {
         const teachersData = await teachersRes.json();
@@ -165,6 +170,20 @@ export default function HomePage({
           list.filter((m) => String(m.recipient_id) === String(currentUser.id))
         );
         setHasLoadedMessages(true);
+      }
+
+      if (callRes && callRes.ok) {
+        const callData = await callRes.json();
+        const remoteCall = callData.call;
+        if (
+          remoteCall &&
+          remoteCall.status === 'ringing' &&
+          String(remoteCall.callee_id) === String(currentUser.id)
+        ) {
+          setIncomingCall(remoteCall);
+        } else {
+          setIncomingCall(null);
+        }
       }
     } catch {
       // silent fallback
@@ -488,6 +507,56 @@ export default function HomePage({
     }
   };
 
+  const handleAnswerIncomingCall = () => {
+    if (!incomingCall) return;
+    const qs = new URLSearchParams({
+      mode: 'incoming',
+      type: incomingCall.call_type || 'audio',
+      callId: incomingCall.call_id,
+      peerName: incomingCall.caller_name,
+    });
+    const url = `${appPath('/call')}?${qs.toString()}`;
+    setIncomingCall(null);
+
+    if (window.innerWidth < 768) {
+      window.location.href = url;
+      return;
+    }
+
+    const width = 1100;
+    const height = 740;
+    const left = Math.max(0, Math.round((window.screen.width - width) / 2));
+    const top = Math.max(0, Math.round((window.screen.height - height) / 2));
+    const win = window.open(
+      url,
+      'practice_music_call_window',
+      `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=no`
+    );
+    if (!win) {
+      window.location.href = url;
+    } else {
+      win.focus();
+    }
+  };
+
+  const handleRejectIncomingCall = async () => {
+    if (!incomingCall) return;
+    const cid = incomingCall.call_id;
+    setIncomingCall(null);
+    try {
+      await fetch(apiUrl(`/api/calls/${cid}/end/`), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reject' }),
+      });
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel('piano_messages');
+        ch.postMessage({ type: 'updated', ts: Date.now() });
+        ch.close();
+      }
+    } catch {}
+  };
+
   const isSelectedDatePast = selectedDate < todayKey;
 
   if (!currentUser) {
@@ -535,6 +604,48 @@ export default function HomePage({
             Co chcesz zrobić?
           </p>
         </div>
+
+        {/* Baner połączenia przychodzącego (taki sam jak w sekcji Kontakt) */}
+        {incomingCall && (
+          <div className="w-full bg-amber-500/10 border border-amber-500/40 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl backdrop-blur-md">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center animate-pulse shrink-0">
+                {incomingCall.call_type === 'video' ? (
+                  <Video className="w-5 h-5" />
+                ) : (
+                  <Phone className="w-5 h-5" />
+                )}
+              </div>
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                  Połączenie przychodzące ({incomingCall.call_type === 'video' ? 'Wideo' : 'Audio'})
+                </div>
+                <div className="text-sm font-bold text-white">
+                  {incomingCall.caller_name} dzwoni do Ciebie...
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleAnswerIncomingCall}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Phone className="w-3.5 h-3.5" />
+                <span>Odbierz w nowym oknie</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleRejectIncomingCall}
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <PhoneOff className="w-3.5 h-3.5" />
+                <span>Odrzuć</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Widok 4 sekcji dla zalogowanego użytkownika (studenta i nauczyciela) */}
         {!showConsultationsView ? (
