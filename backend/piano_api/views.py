@@ -13,6 +13,8 @@ from django.shortcuts import get_object_or_404
 from django.http import JsonResponse, HttpResponse, FileResponse
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.clickjacking import xframe_options_exempt
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.views import APIView
@@ -253,6 +255,7 @@ class StudyMaterialDetailView(APIView):
         return Response({'message': 'Materiał został usunięty.'}, status=status.HTTP_200_OK)
 
 
+@method_decorator(xframe_options_exempt, name='dispatch')
 class StudyMaterialFileView(APIView):
     authentication_classes = []
 
@@ -263,7 +266,9 @@ class StudyMaterialFileView(APIView):
         filename = os.path.basename(material.file.name)
         response = FileResponse(open(material.file.path, 'rb'), content_type='application/pdf')
         response['Content-Disposition'] = f'inline; filename="{filename}"'
-        response['X-Frame-Options'] = 'SAMEORIGIN'
+        response['Content-Security-Policy'] = (
+            "frame-ancestors 'self' https://*.onrender.com https://milewskimaciej.github.io http://localhost:5173"
+        )
         return response
 
 

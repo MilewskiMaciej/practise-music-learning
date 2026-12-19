@@ -151,10 +151,14 @@ export default function HomePage({
         const teachersData = await teachersRes.json();
         const list = Array.isArray(teachersData) ? teachersData : [];
         setTeachers(list);
-        setSelectedTeacherId((prev) => {
-          if (prev && list.some((t) => String(t.id) === String(prev))) return prev;
-          return list.length > 0 ? String(list[0].id) : '';
-        });
+        if (currentUser && currentUser.role === 'teacher') {
+          setSelectedTeacherId(String(currentUser.id));
+        } else {
+          setSelectedTeacherId((prev) => {
+            if (prev && list.some((t) => String(t.id) === String(prev))) return prev;
+            return list.length > 0 ? String(list[0].id) : '';
+          });
+        }
       }
 
       if (bookingsRes.ok) {
@@ -809,32 +813,34 @@ export default function HomePage({
               </div>
             </div>
 
-            {/* Wybór nauczyciela */}
-            <div className="flex flex-col gap-1 min-w-[200px]">
-              <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                Nauczyciel
-              </label>
-              {teachers.length > 0 ? (
-                <select
-                  value={selectedTeacherId}
-                  onChange={(e) => {
-                    setSelectedTeacherId(e.target.value);
-                    setSelectedSlot('');
-                  }}
-                  className="bg-slate-950 border border-slate-800 focus:border-amber-500/70 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100 focus:outline-none cursor-pointer"
-                >
-                  {teachers.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.username}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <div className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-500">
-                  {loading ? 'Ładowanie...' : 'Brak zarejestrowanych nauczycieli'}
-                </div>
-              )}
-            </div>
+            {/* Wybór nauczyciela (tylko dla studenta) */}
+            {isStudent && (
+              <div className="flex flex-col gap-1 min-w-[200px]">
+                <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Nauczyciel
+                </label>
+                {teachers.length > 0 ? (
+                  <select
+                    value={selectedTeacherId}
+                    onChange={(e) => {
+                      setSelectedTeacherId(e.target.value);
+                      setSelectedSlot('');
+                    }}
+                    className="bg-slate-950 border border-slate-800 focus:border-amber-500/70 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100 focus:outline-none cursor-pointer"
+                  >
+                    {teachers.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.username}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-500">
+                    {loading ? 'Ładowanie...' : 'Brak zarejestrowanych nauczycieli'}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Komunikaty */}
