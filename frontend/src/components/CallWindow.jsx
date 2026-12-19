@@ -529,11 +529,11 @@ export default function CallWindow({ currentUser }) {
   const handleManualUnmute = () => {
     setAutoplayBlocked(false);
     if (remoteVideoRef.current) {
-      remoteVideoRef.current.muted = false;
       remoteVideoRef.current.play().catch(() => {});
     }
     if (remoteAudioRef.current) {
       remoteAudioRef.current.muted = false;
+      remoteAudioRef.current.volume = 1.0;
       remoteAudioRef.current.play().catch(() => {});
     }
     if (localVideoRef.current) {
@@ -730,8 +730,10 @@ export default function CallWindow({ currentUser }) {
               ref={remoteVideoRef}
               autoPlay
               playsInline
+              muted
               className="w-full h-full object-cover"
             />
+            <audio ref={remoteAudioRef} autoPlay playsInline />
 
             {status !== 'active' && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/80 gap-3 text-center p-4">
