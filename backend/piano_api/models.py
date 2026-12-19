@@ -19,7 +19,10 @@ class StudyMaterial(models.Model):
     title = models.CharField(max_length=200)
     category = models.CharField(max_length=100, blank=True, default="Ogólne", db_index=True)
     description = models.CharField(max_length=500, blank=True, default="")
-    file = models.FileField(upload_to='materials/')
+    file = models.FileField(upload_to='materials/', blank=True, null=True)
+    file_data = models.BinaryField(null=True, blank=True)
+    file_name = models.CharField(max_length=255, blank=True, default="")
+    file_size = models.PositiveIntegerField(default=0)
     uploaded_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='uploaded_materials')
     created_at = models.DateTimeField(auto_now_add=True)
 

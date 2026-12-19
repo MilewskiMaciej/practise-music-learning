@@ -4,6 +4,7 @@ import string
 import json
 import time
 import uuid
+from urllib.parse import quote
 from datetime import date as dt_date, datetime as dt_datetime, timedelta
 from django.conf import settings
 from django.contrib.auth import authenticate
@@ -153,11 +154,13 @@ class DeleteAccountView(APIView):
 
 
 def serialize_material(material):
-    filename = os.path.basename(material.file.name) if material.file else ''
-    try:
-        file_size = material.file.size if material.file else 0
-    except Exception:
-        file_size = 0
+    filename = material.file_name or (os.path.basename(material.file.name) if material.file else '')
+    file_size = material.file_size or 0
+    if not file_size and material.file:
+        try:
+            file_size = material.file.size
+        except Exception:
+            file_size = 0
     return {
         'id': material.id,
         'title': material.title,
@@ -173,13 +176,20 @@ def serialize_material(material):
     }
 
 
+def _build_pdf_disposition(disposition_type, filename):
+    safe_name = (filename or 'material.pdf').replace('"', '').replace('\r', '').replace('\n', '')
+    ascii_fallback = safe_name.encode('ascii', 'ignore').decode('ascii').strip() or 'material.pdf'
+    encoded = quote(safe_name)
+    return f'{disposition_type}; filename="{ascii_fallback}"; filename*=UTF-8\'\'{encoded}'
+
+
 class StudyMaterialListCreateView(APIView):
     authentication_classes = []
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get(self, request):
         category_query = (request.query_params.get('category') or '').strip()
-        materials = StudyMaterial.objects.select_related('uploaded_by').all()
+        materials = StudyMaterial.objects.select_related('uploaded_by').defer('file_data').all()
         if category_query:
             materials = materials.filter(category__icontains=category_query)
         return Response([serialize_material(m) for m in materials], status=status.HTTP_200_OK)
@@ -224,14 +234,26 @@ class StudyMaterialListCreateView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        max_pdf_bytes = 20 * 1024 * 1024
+        if uploaded_file.size > max_pdf_bytes:
+            return Response(
+                {'error': 'Plik PDF jest za duży (maksymalnie 20 MB).'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         if not title:
             title = os.path.splitext(uploaded_file.name)[0]
+
+        raw_bytes = uploaded_file.read()
+        filename = os.path.basename(uploaded_file.name)
 
         material = StudyMaterial.objects.create(
             title=title,
             category=category,
             description=description,
-            file=uploaded_file,
+            file_data=raw_bytes,
+            file_name=filename,
+            file_size=len(raw_bytes),
             uploaded_by=user,
         )
 
@@ -248,7 +270,7 @@ class StudyMaterialDetailView(APIView):
     authentication_classes = []
 
     def delete(self, request, pk):
-        material = get_object_or_404(StudyMaterial, pk=pk)
+        material = get_object_or_404(StudyMaterial.objects.defer('file_data'), pk=pk)
         if material.file:
             material.file.delete(save=False)
         material.delete()
@@ -261,11 +283,18 @@ class StudyMaterialFileView(APIView):
 
     def get(self, request, pk):
         material = get_object_or_404(StudyMaterial, pk=pk)
-        if not material.file or not os.path.exists(material.file.path):
+        filename = material.file_name or (os.path.basename(material.file.name) if material.file else 'material.pdf')
+
+        if material.file_data:
+            pdf_bytes = bytes(material.file_data)
+            response = HttpResponse(pdf_bytes, content_type='application/pdf')
+            response['Content-Length'] = str(len(pdf_bytes))
+        elif material.file and os.path.exists(material.file.path):
+            response = FileResponse(open(material.file.path, 'rb'), content_type='application/pdf')
+        else:
             return Response({'error': 'Plik nie istnieje na serwerze.'}, status=status.HTTP_404_NOT_FOUND)
-        filename = os.path.basename(material.file.name)
-        response = FileResponse(open(material.file.path, 'rb'), content_type='application/pdf')
-        response['Content-Disposition'] = f'inline; filename="{filename}"'
+
+        response['Content-Disposition'] = _build_pdf_disposition('inline', filename)
         response['Content-Security-Policy'] = (
             "frame-ancestors 'self' https://*.onrender.com https://milewskimaciej.github.io http://localhost:5173"
         )
@@ -277,15 +306,24 @@ class StudyMaterialDownloadView(APIView):
 
     def get(self, request, pk):
         material = get_object_or_404(StudyMaterial, pk=pk)
-        if not material.file or not os.path.exists(material.file.path):
-            return Response({'error': 'Plik nie istnieje na serwerze.'}, status=status.HTTP_404_NOT_FOUND)
-        filename = os.path.basename(material.file.name)
-        return FileResponse(
-            open(material.file.path, 'rb'),
-            as_attachment=True,
-            filename=filename,
-            content_type='application/pdf',
-        )
+        filename = material.file_name or (os.path.basename(material.file.name) if material.file else 'material.pdf')
+
+        if material.file_data:
+            pdf_bytes = bytes(material.file_data)
+            response = HttpResponse(pdf_bytes, content_type='application/pdf')
+            response['Content-Length'] = str(len(pdf_bytes))
+            response['Content-Disposition'] = _build_pdf_disposition('attachment', filename)
+            return response
+
+        if material.file and os.path.exists(material.file.path):
+            return FileResponse(
+                open(material.file.path, 'rb'),
+                as_attachment=True,
+                filename=filename,
+                content_type='application/pdf',
+            )
+
+        return Response({'error': 'Plik nie istnieje na serwerze.'}, status=status.HTTP_404_NOT_FOUND)
 
 
 def serialize_consultation(booking):
