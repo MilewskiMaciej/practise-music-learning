@@ -595,15 +595,17 @@ export default function HomePage({
     <main className="flex-1 flex flex-col items-center justify-start p-4 sm:p-8 max-w-6xl w-full mx-auto">
       <div className="w-full max-w-4xl space-y-6">
         
-        {/* Powitanie użytkownika */}
-        <div className="px-1 pt-1 text-center">
-          <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            Witaj, <span className="text-amber-400">{currentUser.username}</span>
-          </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Co chcesz zrobić?
-          </p>
-        </div>
+        {/* Powitanie użytkownika (tylko na stronie głównej z 4 sekcjami) */}
+        {!showConsultationsView && (
+          <div className="px-1 pt-1 text-center">
+            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+              Witaj, <span className="text-amber-400">{currentUser.username}</span>
+            </h1>
+            <p className="text-sm text-slate-400 mt-1">
+              Co chcesz zrobić?
+            </p>
+          </div>
+        )}
 
         {/* Baner połączenia przychodzącego (taki sam jak w sekcji Kontakt) */}
         {incomingCall && (
@@ -802,7 +804,7 @@ export default function HomePage({
                   Kalendarz konsultacji z nauczycielem
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Wybierz dzień, nauczyciela oraz dostępną godzinę, aby zarezerwować indywidualne konsultacje.
+                  Wybierz dzień, nauczyciela oraz dostępną godzinę
                 </p>
               </div>
             </div>
@@ -1067,7 +1069,7 @@ export default function HomePage({
                   <User className="w-4 h-4 text-amber-400" />
                   <span>
                     {currentUser.role === 'teacher'
-                      ? 'Zarezerwowane konsultacje u Ciebie'
+                      ? 'Zarezerwowane konsultacje'
                       : 'Twoje nadchodzące konsultacje'}
                   </span>
                 </span>
