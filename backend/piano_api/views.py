@@ -28,11 +28,19 @@ class RegisterView(APIView):
 
     def post(self, request):
         username = (request.data.get('username') or '').strip()
+        first_name = (request.data.get('first_name') or '').strip()
+        last_name = (request.data.get('last_name') or '').strip()
         email = (request.data.get('email') or '').strip()
         password = request.data.get('password') or ''
         role = (request.data.get('role') or 'student').strip().lower()
         if role not in ('student', 'teacher'):
             role = 'student'
+
+        if not first_name or not last_name:
+            return Response(
+                {'error': 'Imię i nazwisko są wymagane.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         if not username or not password:
             return Response(
@@ -46,9 +54,21 @@ class RegisterView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if len(password) < 6:
+        password_errors = []
+        if len(password) < 8:
+            password_errors.append('co najmniej 8 znaków')
+        if not any(c.isupper() for c in password):
+            password_errors.append('wielką literę')
+        if not any(c.islower() for c in password):
+            password_errors.append('małą literę')
+        if not any(c.isdigit() for c in password):
+            password_errors.append('cyfrę')
+        if not any(not c.isalnum() and not c.isspace() for c in password):
+            password_errors.append('znak specjalny')
+
+        if password_errors:
             return Response(
-                {'error': 'Hasło musi mieć co najmniej 6 znaków.'},
+                {'error': f"Hasło musi zawierać: {', '.join(password_errors)}."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -68,6 +88,8 @@ class RegisterView(APIView):
             username=username,
             email=email,
             password=password,
+            first_name=first_name,
+            last_name=last_name,
         )
         UserProfile.objects.create(user=user, role=role)
 
@@ -77,6 +99,8 @@ class RegisterView(APIView):
                 'user': {
                     'id': user.id,
                     'username': user.username,
+                    'first_name': user.first_name,
+                    'last_name': user.last_name,
                     'email': user.email,
                     'role': role,
                 },
@@ -119,6 +143,8 @@ class LoginView(APIView):
                 'user': {
                     'id': user.id,
                     'username': user.username,
+                    'first_name': user.first_name,
+                    'last_name': user.last_name,
                     'email': user.email,
                     'role': role,
                 },

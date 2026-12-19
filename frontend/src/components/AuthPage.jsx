@@ -13,12 +13,13 @@ import {
   AlertCircle,
   GraduationCap,
   BookOpen,
-  FileText,
 } from 'lucide-react';
 
-export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackHome, onOpenMaterials }) {
+export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackHome }) {
   const [mode, setMode] = useState('login'); // 'login' | 'register'
   const [role, setRole] = useState('student'); // 'student' | 'teacher'
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -28,6 +29,14 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  const passwordRules = [
+    { key: 'length', label: 'Co najmniej 8 znaków', valid: password.length >= 8 },
+    { key: 'upper', label: 'Wielka litera (A–Z)', valid: /[A-ZĄĆĘŁŃÓŚŹŻ]/.test(password) },
+    { key: 'lower', label: 'Mała litera (a–z)', valid: /[a-ząćęłńóśźż]/.test(password) },
+    { key: 'digit', label: 'Cyfra (0–9)', valid: /\d/.test(password) },
+    { key: 'special', label: 'Znak specjalny (np. !@#$%^&*)', valid: /[^A-Za-z0-9ĄĆĘŁŃÓŚŹŻąćęłńóśźż\s]/.test(password) },
+  ];
 
   const switchMode = (newMode) => {
     setMode(newMode);
@@ -76,12 +85,17 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
     setSuccessMsg('');
 
     if (mode === 'register') {
-      if (password !== confirmPassword) {
-        setError('Podane hasła nie są identyczne.');
+      if (!firstName.trim() || !lastName.trim()) {
+        setError('Podaj swoje imię i nazwisko.');
         return;
       }
-      if (password.length < 6) {
-        setError('Hasło musi mieć co najmniej 6 znaków.');
+      const failedRules = passwordRules.filter((r) => !r.valid);
+      if (failedRules.length > 0) {
+        setError(`Hasło nie spełnia wymagań: ${failedRules.map((r) => r.label.toLowerCase()).join(', ')}.`);
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError('Podane hasła nie są identyczne.');
         return;
       }
     }
@@ -91,7 +105,14 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
     const payload =
       mode === 'login'
         ? { username, password }
-        : { username, email, password, role };
+        : {
+            first_name: firstName.trim(),
+            last_name: lastName.trim(),
+            username,
+            email,
+            password,
+            role,
+          };
 
     try {
       const response = await fetch(apiUrl(endpoint), {
@@ -154,6 +175,11 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                 <h2 className="text-xl font-bold text-white">
                   {currentUser.username}
                 </h2>
+                {(currentUser.first_name || currentUser.last_name) && (
+                  <p className="text-xs font-medium text-slate-300">
+                    {[currentUser.first_name, currentUser.last_name].filter(Boolean).join(' ')}
+                  </p>
+                )}
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">
                   {currentUser.role === 'teacher' ? (
                     <>
@@ -187,17 +213,6 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
               )}
 
               <div className="w-full pt-2 flex flex-col gap-2.5">
-                {onOpenMaterials && (
-                  <button
-                    type="button"
-                    onClick={onOpenMaterials}
-                    className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg shadow-amber-500/20 cursor-pointer"
-                  >
-                    <FileText className="w-4 h-4" />
-                    <span>Przejdź do sekcji Materiały</span>
-                  </button>
-                )}
-
                 <button
                   type="button"
                   onClick={onBackHome}
@@ -296,11 +311,6 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                 <h2 className="text-lg font-bold text-white tracking-tight">
                   {mode === 'login' ? 'Zaloguj się na konto' : 'Utwórz nowe konto'}
                 </h2>
-                <p className="text-xs text-slate-400 mt-1">
-                  {mode === 'login'
-                    ? 'Wprowadź swoje dane, aby kontynuować naukę gry.'
-                    : 'Zarejestruj się, aby korzystać z pełnych możliwości aplikacji.'}
-                </p>
               </div>
 
               {/* Komunikaty błędów i sukcesu */}
@@ -351,6 +361,37 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                         <BookOpen className="w-4 h-4" />
                         <span>Nauczyciel</span>
                       </button>
+                    </div>
+                  </div>
+                )}
+
+                {mode === 'register' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                        Imię
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={firstName}
+                        onChange={(e) => setFirstName(e.target.value)}
+                        placeholder="np. Jan"
+                        className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500/70 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none transition-colors"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                        Nazwisko
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={lastName}
+                        onChange={(e) => setLastName(e.target.value)}
+                        placeholder="np. Kowalski"
+                        className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500/70 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none transition-colors"
+                      />
                     </div>
                   </div>
                 )}
@@ -406,6 +447,25 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                       className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500/70 rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none transition-colors"
                     />
                   </div>
+                  {mode === 'register' && (
+                    <ul className="mt-2.5 space-y-1 bg-slate-950/70 border border-slate-800/80 rounded-xl px-3 py-2.5">
+                      {passwordRules.map((rule) => (
+                        <li
+                          key={rule.key}
+                          className={`flex items-center gap-2 text-[11px] transition-colors ${
+                            rule.valid ? 'text-emerald-400' : 'text-slate-400'
+                          }`}
+                        >
+                          <CheckCircle2
+                            className={`w-3.5 h-3.5 shrink-0 ${
+                              rule.valid ? 'text-emerald-400' : 'text-slate-600'
+                            }`}
+                          />
+                          <span>{rule.label}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
 
                 {mode === 'register' && (

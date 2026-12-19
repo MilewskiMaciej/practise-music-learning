@@ -58,9 +58,6 @@ export default function SheetMusicStand() {
             <h2 className="text-xs sm:text-sm font-bold text-white tracking-tight">
               Nuty do ćwiczeń
             </h2>
-            <p className="text-[10px] text-slate-400">
-              Materiały z kategorii „Nuty”
-            </p>
           </div>
         </div>
 
