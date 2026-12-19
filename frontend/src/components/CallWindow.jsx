@@ -54,6 +54,31 @@ async function getRtcConfig() {
   };
 }
 
+// Boost Opus audio bitrate (128 kbps) and disable DTX silence chopping in SDP
+function enhanceOpusSdp(sdp, bitrate = 128000) {
+  if (!sdp) return sdp;
+  const opusMatch = sdp.match(/a=rtpmap:(\d+)\s+opus\/48000/i);
+  if (!opusMatch) return sdp;
+  const pt = opusMatch[1];
+  const fmtpRegex = new RegExp(`a=fmtp:${pt} ([^\\r\\n]+)`);
+  if (fmtpRegex.test(sdp)) {
+    return sdp.replace(fmtpRegex, (match, params) => {
+      let updated = params;
+      if (!/maxaveragebitrate=/i.test(updated)) {
+        updated += `;maxaveragebitrate=${bitrate}`;
+      }
+      if (!/usedtx=/i.test(updated)) {
+        updated += ';usedtx=0';
+      }
+      return `a=fmtp:${pt} ${updated}`;
+    });
+  }
+  return sdp.replace(
+    new RegExp(`(a=rtpmap:${pt} opus\\/48000[^\\r\\n]*)`, 'i'),
+    `$1\r\na=fmtp:${pt} minptime=10;useinbandfec=1;maxaveragebitrate=${bitrate};usedtx=0`
+  );
+}
+
 // Wait briefly for initial ICE candidates to be embedded directly in SDP offer/answer
 function waitForIceGathering(pc, timeoutMs = 1500) {
   if (pc.iceGatheringState === 'complete') return Promise.resolve();
@@ -245,6 +270,7 @@ export default function CallWindow({ currentUser }) {
             echoCancellation: true,
             noiseSuppression: true,
             autoGainControl: true,
+            sampleRate: 48000,
           },
           video:
             callType === 'video'
@@ -278,7 +304,19 @@ export default function CallWindow({ currentUser }) {
         const pc = new RTCPeerConnection(rtcConfig);
         pcRef.current = pc;
 
-        stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+        stream.getTracks().forEach((track) => {
+          const sender = pc.addTrack(track, stream);
+          if (track.kind === 'audio' && sender && typeof sender.getParameters === 'function') {
+            try {
+              const params = sender.getParameters();
+              if (!params.encodings || params.encodings.length === 0) {
+                params.encodings = [{}];
+              }
+              params.encodings[0].maxBitrate = 128000;
+              sender.setParameters(params).catch(() => {});
+            } catch {}
+          }
+        });
 
         pc.oniceconnectionstatechange = () => {
           const nextState = pc.iceConnectionState || 'new';
@@ -330,7 +368,11 @@ export default function CallWindow({ currentUser }) {
 
         if (mode === 'outgoing') {
           const offer = await pc.createOffer();
-          await pc.setLocalDescription(offer);
+          const enhancedOffer = {
+            type: offer.type,
+            sdp: enhanceOpusSdp(offer.sdp, 128000),
+          };
+          await pc.setLocalDescription(enhancedOffer);
           await waitForIceGathering(pc, 1500);
 
           const res = await fetch(apiUrl('/api/calls/start/'), {
@@ -396,7 +438,11 @@ export default function CallWindow({ currentUser }) {
           }
 
           const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
+          const enhancedAnswer = {
+            type: answer.type,
+            sdp: enhanceOpusSdp(answer.sdp, 128000),
+          };
+          await pc.setLocalDescription(enhancedAnswer);
           await waitForIceGathering(pc, 1500);
 
           const ansRes = await fetch(apiUrl(`/api/calls/${session.call_id}/answer/`), {
