@@ -18,26 +18,21 @@ function buildRtcConfig() {
   const iceServers = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun.relay.metered.ca:80' },
+    { urls: 'stun:openrelay.metered.ca:80' },
     {
-      urls: 'turn:global.relay.metered.ca:80',
-      username: 'e8dd65b92f6dde43c1a52333',
-      credential: 'uWdWNmkhvyqTWqqc',
+      urls: 'turn:openrelay.metered.ca:80',
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
     },
     {
-      urls: 'turn:global.relay.metered.ca:80?transport=tcp',
-      username: 'e8dd65b92f6dde43c1a52333',
-      credential: 'uWdWNmkhvyqTWqqc',
+      urls: 'turn:openrelay.metered.ca:443',
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
     },
     {
-      urls: 'turn:global.relay.metered.ca:443',
-      username: 'e8dd65b92f6dde43c1a52333',
-      credential: 'uWdWNmkhvyqTWqqc',
-    },
-    {
-      urls: 'turns:global.relay.metered.ca:443?transport=tcp',
-      username: 'e8dd65b92f6dde43c1a52333',
-      credential: 'uWdWNmkhvyqTWqqc',
+      urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
     },
   ];
 
@@ -185,25 +180,31 @@ export default function CallWindow({ currentUser }) {
     }
   }, []);
 
-  // Attach streams to video/audio elements and trigger play() for mobile browsers
+  // Attach streams to video/audio elements ONLY when srcObject actually changes (prevents mobile video stutter)
   useEffect(() => {
     if (localVideoRef.current) {
-      if (isScreenSharing && screenStreamRef.current) {
-        localVideoRef.current.srcObject = screenStreamRef.current;
-      } else if (localStreamRef.current) {
-        localVideoRef.current.srcObject = localStreamRef.current;
+      const targetLocal =
+        isScreenSharing && screenStreamRef.current
+          ? screenStreamRef.current
+          : localStreamRef.current;
+      if (targetLocal && localVideoRef.current.srcObject !== targetLocal) {
+        localVideoRef.current.srcObject = targetLocal;
+        tryPlayElement(localVideoRef.current, false);
       }
-      tryPlayElement(localVideoRef.current, false);
     }
     if (remoteVideoRef.current && remoteStreamRef.current) {
-      remoteVideoRef.current.srcObject = remoteStreamRef.current;
-      tryPlayElement(remoteVideoRef.current, true);
+      if (remoteVideoRef.current.srcObject !== remoteStreamRef.current) {
+        remoteVideoRef.current.srcObject = remoteStreamRef.current;
+        tryPlayElement(remoteVideoRef.current, true);
+      }
     }
     if (remoteAudioRef.current && remoteStreamRef.current) {
-      remoteAudioRef.current.srcObject = remoteStreamRef.current;
-      tryPlayElement(remoteAudioRef.current, true);
+      if (remoteAudioRef.current.srcObject !== remoteStreamRef.current) {
+        remoteAudioRef.current.srcObject = remoteStreamRef.current;
+        tryPlayElement(remoteAudioRef.current, true);
+      }
     }
-  }, [status, isCameraOff, isScreenSharing, iceStatus, tryPlayElement]);
+  }, [status, isCameraOff, isScreenSharing, tryPlayElement]);
 
   // Initialize WebRTC call on mount
   useEffect(() => {
@@ -228,9 +229,9 @@ export default function CallWindow({ currentUser }) {
             callType === 'video'
               ? {
                   facingMode: 'user',
-                  width: { ideal: 640, max: 1280 },
-                  height: { ideal: 480, max: 720 },
-                  frameRate: { ideal: 24, max: 30 },
+                  width: { ideal: 480, max: 640 },
+                  height: { ideal: 360, max: 480 },
+                  frameRate: { ideal: 20, max: 24 },
                 }
               : false,
         };
@@ -247,40 +248,45 @@ export default function CallWindow({ currentUser }) {
         }
 
         localStreamRef.current = stream;
-        if (localVideoRef.current) {
+        if (localVideoRef.current && localVideoRef.current.srcObject !== stream) {
           localVideoRef.current.srcObject = stream;
           tryPlayElement(localVideoRef.current, false);
         }
 
         const pc = new RTCPeerConnection(RTC_CONFIG);
-        const remoteStream = new MediaStream();
-        remoteStreamRef.current = remoteStream;
         pcRef.current = pc;
 
         stream.getTracks().forEach((track) => pc.addTrack(track, stream));
 
         pc.oniceconnectionstatechange = () => {
-          setIceStatus(pc.iceConnectionState || 'new');
+          const nextState = pc.iceConnectionState || 'new';
+          setIceStatus(nextState);
+          if (nextState === 'failed' && typeof pc.restartIce === 'function') {
+            try {
+              pc.restartIce();
+            } catch {}
+          }
         };
 
         pc.ontrack = (event) => {
-          if (event.streams && event.streams[0]) {
-            event.streams[0].getTracks().forEach((track) => {
-              if (!remoteStream.getTracks().some((t) => t.id === track.id)) {
-                remoteStream.addTrack(track);
-              }
-            });
-          } else if (event.track) {
-            if (!remoteStream.getTracks().some((t) => t.id === event.track.id)) {
-              remoteStream.addTrack(event.track);
-            }
+          let incomingStream = event.streams && event.streams[0];
+          if (!incomingStream) {
+            const existingTracks = remoteStreamRef.current
+              ? remoteStreamRef.current.getTracks()
+              : [];
+            const tracks = existingTracks.some((t) => t.id === event.track.id)
+              ? existingTracks
+              : [...existingTracks, event.track];
+            incomingStream = new MediaStream(tracks);
           }
-          if (remoteVideoRef.current) {
-            remoteVideoRef.current.srcObject = remoteStream;
+          remoteStreamRef.current = incomingStream;
+
+          if (remoteVideoRef.current && remoteVideoRef.current.srcObject !== incomingStream) {
+            remoteVideoRef.current.srcObject = incomingStream;
             tryPlayElement(remoteVideoRef.current, true);
           }
-          if (remoteAudioRef.current) {
-            remoteAudioRef.current.srcObject = remoteStream;
+          if (remoteAudioRef.current && remoteAudioRef.current.srcObject !== incomingStream) {
+            remoteAudioRef.current.srcObject = incomingStream;
             tryPlayElement(remoteAudioRef.current, true);
           }
         };
@@ -614,11 +620,26 @@ export default function CallWindow({ currentUser }) {
 
         <div className="flex items-center gap-2 shrink-0">
           {status !== 'ended' && (
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span
+              className={`w-2.5 h-2.5 rounded-full animate-pulse ${
+                iceStatus === 'connected' || iceStatus === 'completed'
+                  ? 'bg-emerald-400'
+                  : iceStatus === 'failed' || iceStatus === 'disconnected'
+                  ? 'bg-red-400'
+                  : 'bg-amber-400'
+              }`}
+              title={`WebRTC ICE: ${iceStatus}`}
+            />
           )}
           <span className="text-xs font-mono font-bold text-amber-400">
             {status === 'active'
-              ? formatDuration(seconds)
+              ? `${formatDuration(seconds)}${
+                  iceStatus === 'connected' || iceStatus === 'completed'
+                    ? ' • Połączono'
+                    : iceStatus === 'failed'
+                    ? ' • Brak P2P'
+                    : ' • Łączenie...'
+                }`
               : status === 'ringing'
               ? 'Dzwonienie...'
               : status === 'connecting'
