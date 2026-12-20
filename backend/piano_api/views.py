@@ -199,6 +199,13 @@ class DeleteAccountView(APIView):
     def post(self, request):
         user_id = request.data.get('user_id')
         username = (request.data.get('username') or '').strip()
+        password = request.data.get('password') or ''
+
+        if not password:
+            return Response(
+                {'error': 'Podaj hasło, aby potwierdzić usunięcie konta.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         user = None
         if user_id:
@@ -210,6 +217,12 @@ class DeleteAccountView(APIView):
             return Response(
                 {'error': 'Nie znaleziono konta użytkownika.'},
                 status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if not user.check_password(password):
+            return Response(
+                {'error': 'Nieprawidłowe hasło. Konto nie zostało usunięte.'},
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         user.delete()

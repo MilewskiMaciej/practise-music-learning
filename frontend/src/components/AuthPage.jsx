@@ -29,6 +29,7 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
   const [usernameStatus, setUsernameStatus] = useState(null); // null | 'checking' | 'available' | 'taken' | 'too_short'
 
   useEffect(() => {
@@ -83,8 +84,13 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
     setSuccessMsg('');
   };
 
-  const handleDeleteAccount = async () => {
+  const handleDeleteAccount = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
     if (!currentUser) return;
+    if (!deletePassword) {
+      setError('Podaj hasło, aby potwierdzić usunięcie konta.');
+      return;
+    }
     setError('');
     setSuccessMsg('');
     setLoading(true);
@@ -96,6 +102,7 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
         body: JSON.stringify({
           user_id: currentUser.id,
           username: currentUser.username,
+          password: deletePassword,
         }),
       });
 
@@ -108,6 +115,7 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
       }
 
       setConfirmingDelete(false);
+      setDeletePassword('');
       onLogout();
       setMode('login');
       setSuccessMsg(data.message || 'Konto zostało trwale usunięte.');
@@ -274,6 +282,7 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                     setSuccessMsg('');
                     setError('');
                     setConfirmingDelete(false);
+                    setDeletePassword('');
                     onLogout();
                   }}
                   className="w-full py-2.5 px-4 rounded-xl bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-800 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
@@ -288,6 +297,7 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                     onClick={() => {
                       setError('');
                       setSuccessMsg('');
+                      setDeletePassword('');
                       setConfirmingDelete(true);
                     }}
                     className="w-full py-2.5 px-4 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
@@ -296,15 +306,34 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                     <span>Usuń konto</span>
                   </button>
                 ) : (
-                  <div className="w-full bg-red-950/30 border border-red-500/40 rounded-xl p-3.5 space-y-3 text-left">
+                  <form
+                    onSubmit={handleDeleteAccount}
+                    className="w-full bg-red-950/30 border border-red-500/40 rounded-xl p-3.5 space-y-3 text-left"
+                  >
                     <p className="text-xs text-red-200 font-medium text-center">
                       Czy na pewno chcesz trwale usunąć swoje konto? Tej operacji nie można cofnąć.
                     </p>
+                    <div>
+                      <label className="block text-[10px] font-semibold uppercase tracking-wider text-red-200/80 mb-1.5">
+                        Potwierdź hasłem
+                      </label>
+                      <div className="relative">
+                        <Lock className="w-3.5 h-3.5 text-red-300/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="password"
+                          required
+                          autoFocus
+                          value={deletePassword}
+                          onChange={(e) => setDeletePassword(e.target.value)}
+                          placeholder="Wpisz swoje hasło"
+                          className="w-full bg-slate-950/90 border border-red-500/40 focus:border-red-400 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none transition-colors"
+                        />
+                      </div>
+                    </div>
                     <div className="grid grid-cols-2 gap-2">
                       <button
-                        type="button"
-                        disabled={loading}
-                        onClick={handleDeleteAccount}
+                        type="submit"
+                        disabled={loading || !deletePassword}
                         className="py-2 px-3 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-bold text-xs transition-colors cursor-pointer"
                       >
                         {loading ? 'Usuwanie...' : 'Tak, usuń'}
@@ -312,13 +341,17 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                       <button
                         type="button"
                         disabled={loading}
-                        onClick={() => setConfirmingDelete(false)}
+                        onClick={() => {
+                          setConfirmingDelete(false);
+                          setDeletePassword('');
+                          setError('');
+                        }}
                         className="py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 font-semibold text-xs transition-colors cursor-pointer"
                       >
                         Anuluj
                       </button>
                     </div>
-                  </div>
+                  </form>
                 )}
               </div>
             </div>

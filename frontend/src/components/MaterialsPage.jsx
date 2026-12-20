@@ -37,8 +37,8 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [previewMaterial, setPreviewMaterial] = useState(null);
 
-  // Category search / filter state
-  const [categorySearch, setCategorySearch] = useState('');
+  // Title search & category filter state
+  const [titleSearch, setTitleSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
 
   const [error, setError] = useState('');
@@ -79,20 +79,21 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
     return Array.from(set);
   }, [existingCategories]);
 
-  // Filtered materials by selected category pill and/or category search input
+  // Filtered materials by selected category pill and/or title search input
   const filteredMaterials = useMemo(() => {
-    const query = categorySearch.trim().toLowerCase();
+    const query = titleSearch.trim().toLowerCase();
     return materials.filter((item) => {
       const cat = (item.category || 'Ogólne').trim();
+      const title = (item.title || '').trim();
       if (selectedCategory !== 'ALL' && cat.toLowerCase() !== selectedCategory.toLowerCase()) {
         return false;
       }
-      if (query && !cat.toLowerCase().includes(query)) {
+      if (query && !title.toLowerCase().includes(query)) {
         return false;
       }
       return true;
     });
-  }, [materials, selectedCategory, categorySearch]);
+  }, [materials, selectedCategory, titleSearch]);
 
   const formatFileSize = (bytes) => {
     if (!bytes || bytes <= 0) return 'PDF';
@@ -340,22 +341,22 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
             </div>
           )}
 
-          {/* Wyszukiwarka i filtr kategorii */}
+          {/* Wyszukiwarka po tytule i filtr kategorii */}
           <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center gap-3">
               <div className="relative flex-1">
                 <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  value={categorySearch}
-                  onChange={(e) => setCategorySearch(e.target.value)}
-                  placeholder="Wyszukaj kategorię materiałów (np. Gamy, Akordy, Teoria)..."
+                  value={titleSearch}
+                  onChange={(e) => setTitleSearch(e.target.value)}
+                  placeholder="Wyszukaj materiały po tytule..."
                   className="w-full bg-slate-900 border border-slate-800 focus:border-amber-500/70 rounded-xl pl-10 pr-9 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none transition-colors"
                 />
-                {categorySearch && (
+                {titleSearch && (
                   <button
                     type="button"
-                    onClick={() => setCategorySearch('')}
+                    onClick={() => setTitleSearch('')}
                     title="Wyczyść wyszukiwanie"
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-white cursor-pointer"
                   >
@@ -364,12 +365,12 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
                 )}
               </div>
 
-              {(selectedCategory !== 'ALL' || categorySearch) && (
+              {(selectedCategory !== 'ALL' || titleSearch) && (
                 <button
                   type="button"
                   onClick={() => {
                     setSelectedCategory('ALL');
-                    setCategorySearch('');
+                    setTitleSearch('');
                   }}
                   className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-300 transition-colors cursor-pointer shrink-0"
                 >
@@ -422,7 +423,7 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
               <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-8 text-center text-xs text-slate-500">
                 {materials.length === 0
                   ? 'Brak udostępnionych materiałów PDF.'
-                  : 'Nie znaleziono materiałów dla wybranej kategorii.'}
+                  : 'Nie znaleziono materiałów pasujących do wyszukiwania.'}
               </div>
             ) : (
               <div className="space-y-2.5">
