@@ -136,8 +136,12 @@ export default function HomePage({
   const fetchTeachersAndBookings = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
     try {
+      const teachersEndpoint =
+        currentUser?.id && currentUser.role !== 'teacher'
+          ? `/api/teachers/?student_id=${currentUser.id}`
+          : '/api/teachers/';
       const requests = [
-        fetch(apiUrl('/api/teachers/'), { cache: 'no-store' }),
+        fetch(apiUrl(teachersEndpoint), { cache: 'no-store' }),
         fetch(apiUrl('/api/consultations/'), { cache: 'no-store' }),
       ];
       if (currentUser?.id) {
@@ -154,10 +158,16 @@ export default function HomePage({
         if (currentUser && currentUser.role === 'teacher') {
           setSelectedTeacherId(String(currentUser.id));
         } else {
-          setSelectedTeacherId((prev) => {
-            if (prev && list.some((t) => String(t.id) === String(prev))) return prev;
-            return list.length > 0 ? String(list[0].id) : '';
-          });
+          const myAssigned = list.find((t) => t.is_assigned_to_me);
+          if (myAssigned) {
+            setSelectedTeacherId(String(myAssigned.id));
+          } else {
+            const availableList = list.filter((t) => !t.is_taken_by_other);
+            setSelectedTeacherId((prev) => {
+              if (prev && availableList.some((t) => String(t.id) === String(prev))) return prev;
+              return availableList.length > 0 ? String(availableList[0].id) : '';
+            });
+          }
         }
       }
 
@@ -828,11 +838,19 @@ export default function HomePage({
                     }}
                     className="bg-slate-950 border border-slate-800 focus:border-amber-500/70 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100 focus:outline-none cursor-pointer"
                   >
-                    {teachers.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.username}
-                      </option>
-                    ))}
+                    {teachers.map((t) => {
+                      const myAssigned = teachers.find((x) => x.is_assigned_to_me);
+                      const isDisabled = myAssigned
+                        ? !t.is_assigned_to_me
+                        : Boolean(t.is_taken_by_other);
+                      return (
+                        <option key={t.id} value={t.id} disabled={isDisabled}>
+                          {t.display_name || t.username}
+                          {t.is_taken_by_other ? ' (Zajęty)' : ''}
+                          {t.is_assigned_to_me ? ' (Twój nauczyciel)' : ''}
+                        </option>
+                      );
+                    })}
                   </select>
                 ) : (
                   <div className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-500">

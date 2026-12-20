@@ -639,6 +639,19 @@ class ConsultationListCreateView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        student_profile = UserProfile.objects.filter(user=student).first()
+        if student_profile and student_profile.role == 'student':
+            if student_profile.assigned_teacher_id and student_profile.assigned_teacher_id != teacher.id:
+                return Response(
+                    {'error': 'Możesz rezerwować konsultacje wyłącznie u swojego przypisanego nauczyciela.'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            if UserProfile.objects.filter(assigned_teacher=teacher).exclude(user=student).exists():
+                return Response(
+                    {'error': 'Ten nauczyciel jest już przypisany do innego studenta.'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
         if not date_str or not time_slot:
             return Response(
                 {'error': 'Wybierz datę oraz godzinę konsultacji.'},
