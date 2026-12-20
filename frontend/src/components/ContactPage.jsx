@@ -538,7 +538,7 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                     Wybierz swojego nauczyciela
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Jeden student może być przypisany do jednego nauczyciela. Wybierz dostępnego nauczyciela z listy poniżej, aby otworzyć okno czatu.
+                    Wybierz nauczyciela, który ma prowadzić lekcje z tobą.
                   </p>
                 </div>
                 <span className="text-[11px] font-mono text-slate-400 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800 shrink-0 self-start sm:self-center">

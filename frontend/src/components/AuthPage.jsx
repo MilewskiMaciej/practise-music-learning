@@ -13,6 +13,8 @@ import {
   AlertCircle,
   GraduationCap,
   BookOpen,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 
 export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackHome }) {
@@ -24,6 +26,8 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -82,6 +86,8 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
     setMode(newMode);
     setError('');
     setSuccessMsg('');
+    setShowPassword(false);
+    setShowConfirmPassword(false);
   };
 
   const handleDeleteAccount = async (e) => {
@@ -268,14 +274,6 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
               )}
 
               <div className="w-full pt-2 flex flex-col gap-2.5">
-                <button
-                  type="button"
-                  onClick={onBackHome}
-                  className="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-xs transition-colors cursor-pointer"
-                >
-                  Przejdź na stronę główną
-                </button>
-
                 <button
                   type="button"
                   onClick={() => {
@@ -547,13 +545,26 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                   <div className="relative">
                     <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
-                      type="password"
+                      type={showPassword ? 'text' : 'password'}
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500/70 rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none transition-colors"
+                      className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500/70 rounded-xl pl-10 pr-10 py-2.5 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none transition-colors"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      title={showPassword ? 'Ukryj hasło' : 'Pokaż hasło'}
+                      aria-label={showPassword ? 'Ukryj hasło' : 'Pokaż hasło'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-amber-400 transition-colors cursor-pointer"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
                   </div>
                   {mode === 'register' && (
                     <ul className="mt-2.5 space-y-1 bg-slate-950/70 border border-slate-800/80 rounded-xl px-3 py-2.5">
@@ -584,13 +595,26 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                     <div className="relative">
                       <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
-                        type="password"
+                        type={showConfirmPassword ? 'text' : 'password'}
                         required
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500/70 rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none transition-colors"
+                        className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500/70 rounded-xl pl-10 pr-10 py-2.5 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none transition-colors"
                       />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPassword((prev) => !prev)}
+                        title={showConfirmPassword ? 'Ukryj hasło' : 'Pokaż hasło'}
+                        aria-label={showConfirmPassword ? 'Ukryj hasło' : 'Pokaż hasło'}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-amber-400 transition-colors cursor-pointer"
+                      >
+                        {showConfirmPassword ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
                     </div>
                   </div>
                 )}
