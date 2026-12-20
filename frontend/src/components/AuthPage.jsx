@@ -173,11 +173,11 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                   Zalogowany użytkownik
                 </span>
                 <h2 className="text-xl font-bold text-white">
-                  {currentUser.username}
+                  {[currentUser.first_name, currentUser.last_name].filter(Boolean).join(' ') || currentUser.username}
                 </h2>
                 {(currentUser.first_name || currentUser.last_name) && (
-                  <p className="text-xs font-medium text-slate-300">
-                    {[currentUser.first_name, currentUser.last_name].filter(Boolean).join(' ')}
+                  <p className="text-xs font-medium text-slate-400">
+                    @{currentUser.username}
                   </p>
                 )}
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">

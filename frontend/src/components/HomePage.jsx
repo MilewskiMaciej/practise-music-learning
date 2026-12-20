@@ -603,7 +603,7 @@ export default function HomePage({
         {!showConsultationsView && (
           <div className="px-1 pt-1 text-center">
             <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-              Witaj, <span className="text-amber-400">{currentUser.username}</span>
+              Witaj, <span className="text-amber-400">{currentUser.first_name || currentUser.username}</span>
             </h1>
             <p className="text-sm text-slate-400 mt-1">
               Co chcesz zrobić?
