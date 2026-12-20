@@ -109,6 +109,7 @@ class RegisterView(APIView):
                     'last_name': user.last_name,
                     'email': user.email,
                     'role': role,
+                    'assigned_teacher_id': None,
                 },
             },
             status=status.HTTP_201_CREATED,
@@ -187,6 +188,7 @@ class LoginView(APIView):
                     'last_name': user.last_name,
                     'email': user.email,
                     'role': role,
+                    'assigned_teacher_id': profile.assigned_teacher_id if profile else None,
                 },
             },
             status=status.HTTP_200_OK,
@@ -422,20 +424,165 @@ def serialize_consultation(booking):
     }
 
 
+def _serialize_person(user):
+    full_name = f"{user.first_name} {user.last_name}".strip()
+    return {
+        'id': user.id,
+        'username': user.username,
+        'first_name': user.first_name,
+        'last_name': user.last_name,
+        'display_name': full_name or user.username,
+        'email': user.email,
+    }
+
+
 class TeacherListView(APIView):
     authentication_classes = []
 
     def get(self, request):
+        student_id_param = (request.query_params.get('student_id') or '').strip()
+        try:
+            student_id = int(student_id_param) if student_id_param else None
+        except ValueError:
+            student_id = None
+
         profiles = UserProfile.objects.filter(role='teacher').select_related('user').order_by('user__username')
-        teachers = [
-            {
-                'id': p.user.id,
-                'username': p.user.username,
-                'email': p.user.email,
-            }
-            for p in profiles
-        ]
+        assigned_map = {
+            sp.assigned_teacher_id: sp.user
+            for sp in UserProfile.objects.filter(
+                role='student',
+                assigned_teacher__isnull=False,
+            ).select_related('user')
+        }
+
+        teachers = []
+        for p in profiles:
+            assigned_student = assigned_map.get(p.user.id)
+            is_assigned = assigned_student is not None
+            is_assigned_to_me = bool(student_id and assigned_student and assigned_student.id == student_id)
+            teachers.append({
+                **_serialize_person(p.user),
+                'is_assigned': is_assigned,
+                'is_assigned_to_me': is_assigned_to_me,
+                'is_taken_by_other': is_assigned and not is_assigned_to_me,
+                'assigned_student_id': assigned_student.id if assigned_student else None,
+            })
         return Response(teachers, status=status.HTTP_200_OK)
+
+
+class AssignTeacherView(APIView):
+    authentication_classes = []
+
+    def post(self, request):
+        student_id = request.data.get('student_id')
+        teacher_id = request.data.get('teacher_id')
+
+        if not student_id or not teacher_id:
+            return Response(
+                {'error': 'Wymagane jest podanie studenta oraz nauczyciela.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        student = User.objects.filter(id=student_id).first()
+        teacher = User.objects.filter(id=teacher_id).first()
+        if not student or not teacher:
+            return Response(
+                {'error': 'Nie znaleziono wskazanego użytkownika.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        student_profile, _ = UserProfile.objects.get_or_create(user=student, defaults={'role': 'student'})
+        teacher_profile = UserProfile.objects.filter(user=teacher).first()
+
+        if student_profile.role != 'student':
+            return Response(
+                {'error': 'Tylko student może wybrać przypisanego nauczyciela.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if not teacher_profile or teacher_profile.role != 'teacher':
+            return Response(
+                {'error': 'Wybrany użytkownik nie ma roli nauczyciela.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if student_profile.assigned_teacher_id == teacher.id:
+            return Response(
+                {
+                    'message': 'Ten nauczyciel jest już do Ciebie przypisany.',
+                    'assigned_teacher': _serialize_person(teacher),
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        if student_profile.assigned_teacher_id is not None:
+            return Response(
+                {'error': 'Masz już przypisanego nauczyciela. Jeden student może mieć tylko jednego nauczyciela.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        already_taken = UserProfile.objects.filter(assigned_teacher=teacher).exclude(user=student).exists()
+        if already_taken:
+            return Response(
+                {'error': 'Ten nauczyciel jest już zajęty przez innego studenta.'},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        try:
+            student_profile.assigned_teacher = teacher
+            student_profile.save(update_fields=['assigned_teacher'])
+        except IntegrityError:
+            return Response(
+                {'error': 'Ten nauczyciel jest już zajęty przez innego studenta.'},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        return Response(
+            {
+                'message': 'Nauczyciel został pomyślnie przypisany.',
+                'assigned_teacher': _serialize_person(teacher),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class UserAssignmentView(APIView):
+    authentication_classes = []
+
+    def get(self, request):
+        user_id = (request.query_params.get('user_id') or '').strip()
+        if not user_id:
+            return Response({'assigned_teacher': None, 'assigned_student': None}, status=status.HTTP_200_OK)
+
+        user = User.objects.filter(id=user_id).first()
+        if not user:
+            return Response({'assigned_teacher': None, 'assigned_student': None}, status=status.HTTP_200_OK)
+
+        profile = UserProfile.objects.select_related('assigned_teacher').filter(user=user).first()
+        role = profile.role if profile else 'student'
+
+        if role == 'teacher':
+            student_profile = (
+                UserProfile.objects.select_related('user')
+                .filter(role='student', assigned_teacher=user)
+                .first()
+            )
+            return Response(
+                {
+                    'assigned_teacher': None,
+                    'assigned_student': _serialize_person(student_profile.user) if student_profile else None,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        assigned_teacher = profile.assigned_teacher if profile and profile.assigned_teacher else None
+        return Response(
+            {
+                'assigned_teacher': _serialize_person(assigned_teacher) if assigned_teacher else None,
+                'assigned_student': None,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class ConsultationListCreateView(APIView):
@@ -637,6 +784,19 @@ class DirectMessageListCreateView(APIView):
                 {'error': 'Nie znaleziono nadawcy lub odbiorcy wiadomości.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
+        sender_profile = UserProfile.objects.filter(user=sender).first()
+        if sender_profile and sender_profile.role == 'student':
+            if sender_profile.assigned_teacher_id is None:
+                return Response(
+                    {'error': 'Najpierw wybierz swojego nauczyciela, aby wysłać wiadomość.'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            if sender_profile.assigned_teacher_id != recipient.id:
+                return Response(
+                    {'error': 'Możesz wysyłać wiadomości wyłącznie do przypisanego nauczyciela.'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
 
         msg = DirectMessage.objects.create(
             sender=sender,

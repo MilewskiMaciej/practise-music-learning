@@ -12,12 +12,18 @@ import {
   Phone,
   PhoneOff,
   Video,
+  CheckCircle2,
+  Lock,
 } from 'lucide-react';
 
 export default function ContactPage({ currentUser, onBackToHome }) {
   const isTeacher = currentUser?.role === 'teacher';
 
   const [teachers, setTeachers] = useState([]);
+  const [assignedTeacher, setAssignedTeacher] = useState(null);
+  const [assignedStudent, setAssignedStudent] = useState(null);
+  const [assignmentLoaded, setAssignmentLoaded] = useState(false);
+  const [assigningTeacherId, setAssigningTeacherId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [selectedPeerId, setSelectedPeerId] = useState('');
   const [draft, setDraft] = useState('');
@@ -62,16 +68,20 @@ export default function ContactPage({ currentUser, onBackToHome }) {
               })
             : Promise.resolve(null),
           fetch(apiUrl(`/api/calls/active/?user_id=${currentUser.id}`), { cache: 'no-store' }),
+          fetch(apiUrl(`/api/teachers/assignment/?user_id=${currentUser.id}`), { cache: 'no-store' }),
         ];
         if (!isTeacher) {
-          requests.push(fetch(apiUrl('/api/teachers/'), { cache: 'no-store' }));
+          requests.push(
+            fetch(apiUrl(`/api/teachers/?student_id=${currentUser.id}`), { cache: 'no-store' })
+          );
         }
 
         const results = await Promise.all(requests);
         const msgRes = results[0];
         const typingRes = results[1];
         const callRes = results[2];
-        const teacherRes = results[3];
+        const assignRes = results[3];
+        const teacherRes = results[4];
 
         if (msgRes && msgRes.ok) {
           const msgData = await msgRes.json();
@@ -94,14 +104,24 @@ export default function ContactPage({ currentUser, onBackToHome }) {
           setIsPeerTyping(false);
         }
 
+        if (assignRes && assignRes.ok) {
+          const assignData = await assignRes.json();
+          if (!isTeacher) {
+            const t = assignData.assigned_teacher || null;
+            setAssignedTeacher(t);
+            if (t) {
+              setSelectedPeerId(String(t.id));
+            }
+          } else {
+            setAssignedStudent(assignData.assigned_student || null);
+          }
+          setAssignmentLoaded(true);
+        }
+
         if (teacherRes && teacherRes.ok) {
           const tData = await teacherRes.json();
           const list = Array.isArray(tData) ? tData : [];
           setTeachers(list);
-          setSelectedPeerId((prev) => {
-            if (prev && list.some((t) => String(t.id) === String(prev))) return prev;
-            return list.length > 0 ? String(list[0].id) : '';
-          });
         }
 
         if (callRes && callRes.ok) {
@@ -160,19 +180,32 @@ export default function ContactPage({ currentUser, onBackToHome }) {
     };
   }, [fetchData]);
 
-  // Contact list: for student = all teachers; for teacher = students who have exchanged messages
+  // Contact list: for student = assigned teacher; for teacher = assigned student + students who sent messages
   const contacts = useMemo(() => {
     if (!currentUser) return [];
     if (!isTeacher) {
-      return teachers.map((t) => ({
-        id: String(t.id),
-        username: t.username,
-        email: t.email || '',
-        roleLabel: 'Nauczyciel',
-      }));
+      if (!assignedTeacher) return [];
+      return [
+        {
+          id: String(assignedTeacher.id),
+          username: assignedTeacher.display_name || assignedTeacher.username,
+          rawUsername: assignedTeacher.username,
+          email: assignedTeacher.email || '',
+          roleLabel: 'Nauczyciel',
+        },
+      ];
     }
 
     const map = new Map();
+    if (assignedStudent) {
+      map.set(String(assignedStudent.id), {
+        id: String(assignedStudent.id),
+        username: assignedStudent.display_name || assignedStudent.username,
+        rawUsername: assignedStudent.username,
+        email: assignedStudent.email || '',
+        roleLabel: 'Przypisany student',
+      });
+    }
     messages.forEach((m) => {
       const peerId = String(m.sender_id) === String(currentUser.id) ? m.recipient_id : m.sender_id;
       const peerName =
@@ -181,13 +214,46 @@ export default function ContactPage({ currentUser, onBackToHome }) {
         map.set(String(peerId), {
           id: String(peerId),
           username: peerName,
+          rawUsername: peerName,
           email: '',
           roleLabel: 'Student',
         });
       }
     });
     return Array.from(map.values());
-  }, [currentUser, isTeacher, teachers, messages]);
+  }, [currentUser, isTeacher, assignedTeacher, assignedStudent, messages]);
+
+  const handleAssignTeacher = async (teacher) => {
+    if (!currentUser || !teacher || teacher.is_taken_by_other || assigningTeacherId) return;
+    setError('');
+    setAssigningTeacherId(teacher.id);
+    try {
+      const res = await fetch(apiUrl('/api/teachers/assign/'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          student_id: currentUser.id,
+          teacher_id: teacher.id,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || 'Nie udało się przypisać nauczyciela.');
+        fetchData({ silent: true });
+        return;
+      }
+      if (data.assigned_teacher) {
+        setAssignedTeacher(data.assigned_teacher);
+        setSelectedPeerId(String(data.assigned_teacher.id));
+      }
+      notifyOtherTabs();
+      fetchData({ silent: true });
+    } catch {
+      setError('Brak połączenia z serwerem.');
+    } finally {
+      setAssigningTeacherId(null);
+    }
+  };
 
   // Auto-select first contact for teachers when messages arrive
   useEffect(() => {
@@ -463,21 +529,134 @@ export default function ContactPage({ currentUser, onBackToHome }) {
             </div>
           )}
 
-          {/* Dwukolumnowy układ: Lista kontaktów + Konwersacja */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-            {/* Lista nauczycieli / studentów */}
+          {/* Widok wyboru nauczyciela (dla studenta, który jeszcze nie wybrał nauczyciela) */}
+          {!isTeacher && !assignedTeacher ? (
+            <div className="space-y-4">
+              <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-white">
+                    Wybierz swojego nauczyciela
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Jeden student może być przypisany do jednego nauczyciela. Wybierz dostępnego nauczyciela z listy poniżej, aby otworzyć okno czatu.
+                  </p>
+                </div>
+                <span className="text-[11px] font-mono text-slate-400 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800 shrink-0 self-start sm:self-center">
+                  Dostępni:{' '}
+                  <strong className="text-emerald-400">
+                    {teachers.filter((t) => !t.is_taken_by_other).length}
+                  </strong>{' '}
+                  / {teachers.length}
+                </span>
+              </div>
+
+              {loading && !assignmentLoaded ? (
+                <div className="p-8 text-center text-xs text-slate-400 bg-slate-950/60 border border-slate-800 rounded-xl">
+                  Ładowanie listy nauczycieli...
+                </div>
+              ) : teachers.length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-500 bg-slate-950/60 border border-slate-800 rounded-xl">
+                  Brak zarejestrowanych nauczycieli w systemie.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {teachers.map((t) => {
+                    const taken = Boolean(t.is_taken_by_other);
+                    const isAssigning = assigningTeacherId === t.id;
+                    const displayName = t.display_name || t.username;
+                    return (
+                      <div
+                        key={t.id}
+                        className={`rounded-xl border p-4 flex flex-col justify-between gap-3 transition-all ${
+                          taken
+                            ? 'bg-slate-950/40 border-slate-800/70 opacity-65'
+                            : 'bg-slate-950/80 border-slate-800 hover:border-amber-500/50'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div
+                              className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                                taken
+                                  ? 'bg-slate-900 border-slate-800 text-slate-500'
+                                  : 'bg-amber-500/15 border-amber-500/30 text-amber-400'
+                              }`}
+                            >
+                              <BookOpen className="w-5 h-5" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-sm font-bold text-white truncate">
+                                {displayName}
+                              </div>
+                              {displayName !== t.username && (
+                                <div className="text-[11px] text-slate-400 truncate">
+                                  @{t.username}
+                                </div>
+                              )}
+                              {t.email && (
+                                <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                                  {t.email}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {taken ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-red-500/10 text-red-400 border border-red-500/30 shrink-0">
+                              <Lock className="w-3 h-3" />
+                              <span>Zajęty</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 shrink-0">
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>Dostępny</span>
+                            </span>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={taken || Boolean(assigningTeacherId)}
+                          onClick={() => handleAssignTeacher(t)}
+                          className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                            taken
+                              ? 'bg-slate-900 text-slate-500 border border-slate-800 cursor-not-allowed'
+                              : 'bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 cursor-pointer shadow-md shadow-amber-500/15'
+                          }`}
+                        >
+                          {taken ? (
+                            <>
+                              <Lock className="w-3.5 h-3.5" />
+                              <span>Przypisany do innego studenta</span>
+                            </>
+                          ) : (
+                            <>
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              <span>{isAssigning ? 'Przypisywanie...' : 'Wybierz nauczyciela'}</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+          /* Dwukolumnowy układ dla nauczyciela / pełny czat z przypisanym nauczycielem dla studenta */
+          <div className={isTeacher ? 'grid grid-cols-1 md:grid-cols-12 gap-5' : 'w-full'}>
+            {/* Lista studentów (tylko dla nauczyciela) */}
+            {isTeacher && (
             <div className="md:col-span-4 bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-2 pt-1">
-                {isTeacher ? 'Studenci' : 'Nauczyciele'}
+                Studenci
               </div>
 
               {loading && contacts.length === 0 ? (
                 <div className="p-4 text-center text-xs text-slate-500">Ładowanie...</div>
               ) : contacts.length === 0 ? (
                 <div className="p-4 text-center text-xs text-slate-500">
-                  {isTeacher
-                    ? 'Brak wiadomości od studentów.'
-                    : 'Brak zarejestrowanych nauczycieli.'}
+                  Brak przypisanego studenta ani wiadomości.
                 </div>
               ) : (
                 <div className="space-y-1.5">
@@ -495,16 +674,14 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                         }`}
                       >
                         <div className="w-8 h-8 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-center shrink-0">
-                          {isTeacher ? (
-                            <GraduationCap className="w-4 h-4 text-amber-400" />
-                          ) : (
-                            <BookOpen className="w-4 h-4 text-amber-400" />
-                          )}
+                          <GraduationCap className="w-4 h-4 text-amber-400" />
                         </div>
                         <div className="min-w-0">
                           <div className="text-xs font-bold truncate">{c.username}</div>
-                          {c.email && (
+                          {c.email ? (
                             <div className="text-[10px] text-slate-400 truncate">{c.email}</div>
+                          ) : (
+                            <div className="text-[10px] text-slate-400 truncate">{c.roleLabel}</div>
                           )}
                         </div>
                       </button>
@@ -513,9 +690,10 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                 </div>
               )}
             </div>
+            )}
 
             {/* Okno czatu */}
-            <div className="md:col-span-8 bg-slate-950/70 border border-slate-800 rounded-xl flex flex-col h-[540px] overflow-hidden">
+            <div className={`${isTeacher ? 'md:col-span-8' : 'w-full'} bg-slate-950/70 border border-slate-800 rounded-xl flex flex-col h-[540px] overflow-hidden`}>
               {selectedContact ? (
                 <>
                   {/* Pasek rozmówcy z przyciskami rozmowy audio / wideo w osobnym oknie */}
@@ -653,6 +831,7 @@ export default function ContactPage({ currentUser, onBackToHome }) {
               )}
             </div>
           </div>
+          )}
         </div>
       </div>
     </main>
