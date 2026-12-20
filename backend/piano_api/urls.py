@@ -2,6 +2,7 @@ from django.urls import path
 from .views import (
     StatusView,
     RegisterView,
+    CheckUsernameView,
     LoginView,
     DeleteAccountView,
     StudyMaterialListCreateView,
@@ -34,6 +35,7 @@ urlpatterns = [
     # Status & Auth & Figma specs
     path('status/', StatusView.as_view(), name='status'),
     path('auth/register/', RegisterView.as_view(), name='auth-register'),
+    path('auth/check-username/', CheckUsernameView.as_view(), name='auth-check-username'),
     path('auth/login/', LoginView.as_view(), name='auth-login'),
     path('auth/delete/', DeleteAccountView.as_view(), name='auth-delete'),
     path('materials/', StudyMaterialListCreateView.as_view(), name='material-list-create'),

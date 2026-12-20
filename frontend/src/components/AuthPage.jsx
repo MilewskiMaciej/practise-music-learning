@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { apiUrl } from '../api';
 import {
   LogIn,
@@ -29,6 +29,45 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [usernameStatus, setUsernameStatus] = useState(null); // null | 'checking' | 'available' | 'taken' | 'too_short'
+
+  useEffect(() => {
+    if (mode !== 'register') {
+      setUsernameStatus(null);
+      return;
+    }
+    const trimmed = username.trim();
+    if (!trimmed) {
+      setUsernameStatus(null);
+      return;
+    }
+    if (trimmed.length < 3) {
+      setUsernameStatus('too_short');
+      return;
+    }
+
+    let cancelled = false;
+    setUsernameStatus('checking');
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          apiUrl(`/api/auth/check-username/?username=${encodeURIComponent(trimmed)}`),
+          { cache: 'no-store' }
+        );
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (cancelled) return;
+        setUsernameStatus(data.available ? 'available' : 'taken');
+      } catch {
+        if (!cancelled) setUsernameStatus(null);
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [username, mode]);
 
   const passwordRules = [
     { key: 'length', label: 'Co najmniej 8 znaków', valid: password.length >= 8 },
@@ -87,6 +126,14 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
     if (mode === 'register') {
       if (!firstName.trim() || !lastName.trim()) {
         setError('Podaj swoje imię i nazwisko.');
+        return;
+      }
+      if (username.trim().length < 3) {
+        setError('Nazwa użytkownika musi mieć co najmniej 3 znaki.');
+        return;
+      }
+      if (usernameStatus === 'taken') {
+        setError('Ta nazwa użytkownika jest już zajęta. Wybierz inną.');
         return;
       }
       const failedRules = passwordRules.filter((r) => !r.valid);
@@ -408,9 +455,37 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       placeholder={mode === 'login' ? 'np. jan_kowalski' : 'Wybierz nazwę użytkownika'}
-                      className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500/70 rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none transition-colors"
+                      className={`w-full bg-slate-950 border rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none transition-colors ${
+                        mode === 'register' && usernameStatus === 'taken'
+                          ? 'border-red-500/70 focus:border-red-500'
+                          : mode === 'register' && usernameStatus === 'available'
+                            ? 'border-emerald-500/60 focus:border-emerald-500'
+                            : 'border-slate-800 focus:border-amber-500/70'
+                      }`}
                     />
                   </div>
+                  {mode === 'register' && usernameStatus && (
+                    <div className="mt-1.5 flex items-center gap-1.5 text-[11px]">
+                      {usernameStatus === 'checking' && (
+                        <span className="text-slate-400">Sprawdzanie dostępności nazwy...</span>
+                      )}
+                      {usernameStatus === 'too_short' && (
+                        <span className="text-slate-400">Nazwa użytkownika musi mieć co najmniej 3 znaki.</span>
+                      )}
+                      {usernameStatus === 'available' && (
+                        <>
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          <span className="text-emerald-400">Nazwa użytkownika jest dostępna.</span>
+                        </>
+                      )}
+                      {usernameStatus === 'taken' && (
+                        <>
+                          <AlertCircle className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                          <span className="text-red-400">Ta nazwa użytkownika jest już zajęta.</span>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {mode === 'register' && (
@@ -489,7 +564,7 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
 
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || (mode === 'register' && usernameStatus === 'taken')}
                   className="w-full mt-2 py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 disabled:opacity-50 text-slate-950 font-bold text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
                   {mode === 'login' ? (

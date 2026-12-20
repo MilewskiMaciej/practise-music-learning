@@ -9,7 +9,7 @@ from datetime import date as dt_date, datetime as dt_datetime, timedelta
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.http import JsonResponse, HttpResponse, FileResponse
 from django.db.models import Q
@@ -84,13 +84,19 @@ class RegisterView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        user = User.objects.create_user(
-            username=username,
-            email=email,
-            password=password,
-            first_name=first_name,
-            last_name=last_name,
-        )
+        try:
+            user = User.objects.create_user(
+                username=username,
+                email=email,
+                password=password,
+                first_name=first_name,
+                last_name=last_name,
+            )
+        except IntegrityError:
+            return Response(
+                {'error': 'Użytkownik o takiej nazwie już istnieje.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         UserProfile.objects.create(user=user, role=role)
 
         return Response(
@@ -106,6 +112,40 @@ class RegisterView(APIView):
                 },
             },
             status=status.HTTP_201_CREATED,
+        )
+
+
+class CheckUsernameView(APIView):
+    authentication_classes = []
+
+    def get(self, request):
+        username = (request.query_params.get('username') or '').strip()
+        if len(username) < 3:
+            return Response(
+                {
+                    'available': False,
+                    'reason': 'too_short',
+                    'message': 'Nazwa użytkownika musi mieć co najmniej 3 znaki.',
+                },
+                status=status.HTTP_200_OK,
+            )
+        exists = User.objects.filter(username__iexact=username).exists()
+        if exists:
+            return Response(
+                {
+                    'available': False,
+                    'reason': 'taken',
+                    'message': 'Ta nazwa użytkownika jest już zajęta.',
+                },
+                status=status.HTTP_200_OK,
+            )
+        return Response(
+            {
+                'available': True,
+                'reason': 'ok',
+                'message': 'Nazwa użytkownika jest dostępna.',
+            },
+            status=status.HTTP_200_OK,
         )
 
 
