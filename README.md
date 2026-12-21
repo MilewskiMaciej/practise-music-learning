@@ -9,9 +9,9 @@
 
 ### 1. Konta użytkowników, role i bezpieczeństwo
 - Rejestracja i logowanie dla ról Student oraz Nauczyciel.
-- Walidacja siły hasła po stronie frontendu i backendu (min. 8 znaków, wielka i mała litera, cyfra, znak specjalny) oraz podgląd wpisywanego hasła.
-- Bezpieczne haszowanie haseł (PBKDF2-SHA256) oraz trwałe usuwanie konta wymagające potwierdzenia hasłem.
-- Przełącznik motywu **ciemny / jasny** zapisywany w przeglądarce.
+- Walidacja hasła
+- Bezpieczne haszowanie haseł oraz trwałe usuwanie konta wymagające potwierdzenia hasłem.
+- Przełącznik motywu ciemny/jasny.
 
 ### 2. Panel główny
 - 4-sekcyjny widok dla zalogowanego użytkownika: Rezerwacja konsultacji, Materiały, Wirtualne pianino, Kontakt.
@@ -21,7 +21,7 @@
 - 2-oktawowa klawiatura fortepianowa (25 klawiszy: 15 białych, 10 czarnych) z syntezą dźwięku Tone.js.
 - Moduł NexusUI: regulacja głośności oraz oscyloskop falowy w czasie rzeczywistym.
 - Okno nad pianinem z wyborem plików PDF z kategorii Nuty bez przerywania gry z klawiatury komputera.
-- Consultation Mode: przycisk przy pianinie odblokowywany podczas aktywnej rozmowy nauczyciela ze studentem — zapewnia dwukierunkowy podgląd (podświetlenie klawiszy na zielono wraz z synchronizacją oktawy) oraz odsłuch dźwięków granych przez drugą osobę.
+- Consultation Mode: przycisk przy pianinie odblokowywany podczas aktywnej rozmowy nauczyciela ze studentem — zapewnia dwukierunkowy podgląd oraz odsłuch dźwięków granych przez drugą osobę.
 - Sterowanie z klawiatury komputera:
   - Dolna oktawa: białe `Z X C V B N M`, czarne `S D G H J`
   - Górna oktawa: białe `Q W E R T Y U I`, czarne `2 3 5 6 7`
