@@ -23,7 +23,10 @@ export default function SheetMusicStand() {
       if (res.ok) {
         const data = await res.json();
         const list = (Array.isArray(data) ? data : []).filter(
-          (item) => (item.category || '').trim().toLowerCase() === 'nuty'
+          (item) =>
+            (item.category || '').trim().toLowerCase() === 'nuty' &&
+            item.file_type !== 'video' &&
+            !(item.filename || '').toLowerCase().endsWith('.mp4')
         );
         setSheets(list);
         setSelectedId((prev) => {
@@ -34,7 +37,7 @@ export default function SheetMusicStand() {
         });
       }
     } catch {
-      // silent fallback
+
     } finally {
       setLoading(false);
     }
@@ -48,7 +51,7 @@ export default function SheetMusicStand() {
 
   return (
     <section className="w-full max-w-4xl bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl backdrop-blur-md overflow-hidden">
-      {/* Pasek wyboru nut */}
+
       <div className="px-4 py-3 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
@@ -68,7 +71,7 @@ export default function SheetMusicStand() {
               onChange={(e) => {
                 setSelectedId(e.target.value);
                 setIsCollapsed(false);
-                // Blur immediately so computer keyboard keeps playing piano keys
+
                 e.target.blur();
               }}
               aria-label="Wybierz nuty z kategorii Nuty"
@@ -95,7 +98,8 @@ export default function SheetMusicStand() {
             title="Odśwież listę nut"
             className="p-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-amber-400 transition-colors cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''
+}`} />
           </button>
 
           {selectedSheet && (
@@ -141,16 +145,14 @@ export default function SheetMusicStand() {
         </div>
       </div>
 
-      {/* Okno podglądu wybranych nut */}
       {!isCollapsed && (
         <div className="bg-slate-950">
           {selectedSheet ? (
             <iframe
               src={apiUrl(selectedSheet.view_url)}
               title={selectedSheet.title}
-              className={`w-full transition-all duration-200 bg-slate-950 ${
-                isTall ? 'h-[460px]' : 'h-[300px] sm:h-[340px]'
-              }`}
+              className={`w-full transition-all duration-200 bg-slate-950 ${                isTall ? 'h-[460px]' : 'h-[300px] sm:h-[340px]'
+}`}
             />
           ) : (
             <div className="py-8 px-4 flex flex-col items-center justify-center text-center gap-2 text-slate-500">

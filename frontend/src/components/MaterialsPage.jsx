@@ -14,6 +14,8 @@ import {
   Tag,
   Search,
   ArrowLeft,
+  Film,
+  Play,
 } from 'lucide-react';
 
 const DEFAULT_CATEGORIES = [
@@ -37,7 +39,6 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [previewMaterial, setPreviewMaterial] = useState(null);
 
-  // Title search & category filter state
   const [titleSearch, setTitleSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
 
@@ -53,7 +54,7 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
         setMaterials(Array.isArray(data) ? data : []);
       }
     } catch {
-      // silent fallback
+
     } finally {
       setMaterialsLoading(false);
     }
@@ -63,7 +64,6 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
     fetchMaterials();
   }, [fetchMaterials]);
 
-  // Unique categories present in uploaded materials
   const existingCategories = useMemo(() => {
     const set = new Set();
     materials.forEach((m) => {
@@ -73,13 +73,11 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'pl'));
   }, [materials]);
 
-  // Suggestions for teacher category datalist
   const categorySuggestions = useMemo(() => {
     const set = new Set([...DEFAULT_CATEGORIES, ...existingCategories]);
     return Array.from(set);
   }, [existingCategories]);
 
-  // Filtered materials by selected category pill and/or title search input
   const filteredMaterials = useMemo(() => {
     const query = titleSearch.trim().toLowerCase();
     return materials.filter((item) => {
@@ -97,9 +95,12 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
 
   const formatFileSize = (bytes) => {
     if (!bytes || bytes <= 0) return 'PDF';
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    if (bytes < 1024) return `${bytes
+} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)
+} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)
+} MB`;
   };
 
   const handleUploadMaterial = async (e) => {
@@ -109,12 +110,13 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
     setSuccessMsg('');
 
     if (!selectedPdf) {
-      setError('Proszę wybrać plik w formacie PDF.');
+      setError('Proszę wybrać plik PDF lub wideo MP4.');
       return;
     }
 
-    if (!selectedPdf.name.toLowerCase().endsWith('.pdf')) {
-      setError('Dozwolone są wyłącznie pliki PDF (.pdf).');
+    const lowerSelectedName = selectedPdf.name.toLowerCase();
+    if (!lowerSelectedName.endsWith('.pdf') && !lowerSelectedName.endsWith('.mp4')) {
+      setError('Dozwolone są wyłącznie pliki PDF (.pdf) oraz wideo MP4 (.mp4).');
       return;
     }
 
@@ -122,7 +124,7 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
     const formData = new FormData();
     formData.append('user_id', currentUser.id);
     formData.append('username', currentUser.username);
-    formData.append('title', materialTitle.trim() || selectedPdf.name.replace(/\.pdf$/i, ''));
+    formData.append('title', materialTitle.trim() || selectedPdf.name.replace(/\.(pdf|mp4)$/i, ''));
     formData.append('category', materialCategory.trim() || 'Ogólne');
     formData.append('description', materialDesc.trim());
     formData.append('file', selectedPdf);
@@ -135,12 +137,12 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data.error || 'Nie udało się przesłać pliku PDF.');
+        setError(data.error || 'Nie udało się przesłać pliku.');
         setUploadingPdf(false);
         return;
       }
 
-      setSuccessMsg(data.message || 'Materiał PDF został dodany.');
+      setSuccessMsg(data.message || 'Materiał został dodany.');
       setMaterialTitle('');
       setMaterialCategory('');
       setMaterialDesc('');
@@ -159,7 +161,8 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
     setError('');
     setSuccessMsg('');
     try {
-      const res = await fetch(apiUrl(`/api/materials/${materialId}/`), {
+      const res = await fetch(apiUrl(`/api/materials/${materialId
+}/`), {
         method: 'DELETE',
       });
       if (res.ok) {
@@ -194,7 +197,6 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
           </button>
         )}
 
-        {/* Nagłówek sekcji Materiały */}
         <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-md space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-800">
             <div className="flex items-center gap-3.5">
@@ -204,7 +206,7 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
-                    Materiały dydaktyczne PDF
+                    Materiały dydaktyczne (PDF i wideo MP4)
                   </h2>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">
                     {currentUser.role === 'teacher' ? (
@@ -222,8 +224,8 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
                 </div>
                 <p className="text-xs text-slate-400 mt-0.5">
                   {currentUser.role === 'teacher'
-                    ? 'Przesyłaj materiały w formacie PDF z podziałem na kategorie oraz zarządzaj plikami.'
-                    : 'Wyszukuj kategorie, przeglądaj i pobieraj materiały PDF udostępnione przez nauczycieli.'}
+                    ? 'Przesyłaj materiały PDF oraz wideo MP4 z podziałem na kategorie oraz zarządzaj plikami.'
+                    : 'Wyszukuj, przeglądaj, odtwarzaj i pobieraj materiały PDF oraz wideo MP4 udostępnione przez nauczycieli.'}
                 </p>
               </div>
             </div>
@@ -236,7 +238,6 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
             </span>
           </div>
 
-          {/* Komunikaty błędów i sukcesu */}
           {error && (
             <div className="w-full flex items-center gap-2 bg-red-500/10 border border-red-500/30 text-red-300 text-xs px-3.5 py-2.5 rounded-xl">
               <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
@@ -251,12 +252,11 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
             </div>
           )}
 
-          {/* Panel Nauczyciela: Formularz dodawania plików PDF */}
           {currentUser.role === 'teacher' && (
             <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-5 space-y-4">
               <div className="flex items-center gap-2 text-amber-400 font-bold text-xs uppercase tracking-wider">
                 <Upload className="w-4 h-4" />
-                <span>Dodaj nowy plik PDF</span>
+                <span>Dodaj nowy materiał (PDF / MP4)</span>
               </div>
 
               <form onSubmit={handleUploadMaterial} className="space-y-3.5">
@@ -312,14 +312,18 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
                   <label className="flex-1 flex items-center gap-2.5 bg-slate-900 hover:bg-slate-800/80 border border-dashed border-slate-700 hover:border-amber-500/60 rounded-xl px-3.5 py-2.5 text-xs text-slate-300 cursor-pointer transition-colors">
-                    <FileText className="w-4 h-4 text-amber-400 shrink-0" />
+                    {selectedPdf && selectedPdf.name.toLowerCase().endsWith('.mp4') ? (
+                      <Film className="w-4 h-4 text-amber-400 shrink-0" />
+                    ) : (
+                      <FileText className="w-4 h-4 text-amber-400 shrink-0" />
+                    )}
                     <span className="truncate">
-                      {selectedPdf ? selectedPdf.name : 'Wybierz plik PDF z dysku (.pdf)...'}
+                      {selectedPdf ? selectedPdf.name : 'Wybierz plik PDF lub wideo MP4 (.pdf, .mp4)...'}
                     </span>
                     <input
                       id="materials-pdf-input"
                       type="file"
-                      accept=".pdf,application/pdf"
+                      accept=".pdf,.mp4,application/pdf,video/mp4"
                       onChange={(e) => {
                         const f = e.target.files && e.target.files[0] ? e.target.files[0] : null;
                         setSelectedPdf(f);
@@ -334,14 +338,13 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
                     className="py-2.5 px-5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 disabled:opacity-50 text-slate-950 font-bold text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer shrink-0"
                   >
                     <Upload className="w-3.5 h-3.5" />
-                    <span>{uploadingPdf ? 'Wysyłanie...' : 'Prześlij PDF'}</span>
+                    <span>{uploadingPdf ? 'Wysyłanie...' : 'Prześlij materiał'}</span>
                   </button>
                 </div>
               </form>
             </div>
           )}
 
-          {/* Wyszukiwarka po tytule i filtr kategorii */}
           <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center gap-3">
               <div className="relative flex-1">
@@ -384,11 +387,10 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
                 <button
                   type="button"
                   onClick={() => setSelectedCategory('ALL')}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border ${
-                    selectedCategory === 'ALL'
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border ${                    selectedCategory === 'ALL'
                       ? 'bg-amber-500/15 text-amber-400 border-amber-500/40'
                       : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200 hover:border-slate-700'
-                  }`}
+}`}
                 >
                   Wszystkie
                 </button>
@@ -399,11 +401,10 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
                     onClick={() =>
                       setSelectedCategory(selectedCategory === cat ? 'ALL' : cat)
                     }
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border ${
-                      selectedCategory === cat
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border ${                      selectedCategory === cat
                         ? 'bg-amber-500/15 text-amber-400 border-amber-500/40'
                         : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200 hover:border-slate-700'
-                    }`}
+}`}
                   >
                     <Tag className="w-3 h-3" />
                     <span>{cat}</span>
@@ -413,7 +414,6 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
             )}
           </div>
 
-          {/* Lista materiałów PDF */}
           <div className="space-y-3">
             {materialsLoading ? (
               <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-8 text-center text-xs text-slate-400">
@@ -427,14 +427,19 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
               </div>
             ) : (
               <div className="space-y-2.5">
-                {filteredMaterials.map((item) => (
+                {filteredMaterials.map((item) => {
+                  const isVideo =
+                    item.file_type === 'video' ||
+                    (item.filename || '').toLowerCase().endsWith('.mp4');
+                  const isOpen = previewMaterial && previewMaterial.id === item.id;
+                  return (
                   <div
                     key={item.id}
                     className="bg-slate-950/80 border border-slate-800 hover:border-slate-700 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors"
                   >
                     <div className="flex items-start gap-3 min-w-0">
                       <div className="w-9 h-9 rounded-lg bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0 mt-0.5">
-                        <FileText className="w-4 h-4" />
+                        {isVideo ? <Film className="w-4 h-4" /> : <FileText className="w-4 h-4" />}
                       </div>
                       <div className="min-w-0 text-left">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -444,6 +449,9 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/25">
                             <Tag className="w-2.5 h-2.5" />
                             <span>{item.category || 'Ogólne'}</span>
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-slate-900 text-slate-300 border border-slate-700">
+                            {isVideo ? 'MP4' : 'PDF'}
                           </span>
                         </div>
                         {item.description && (
@@ -465,23 +473,25 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
                       <button
                         type="button"
                         onClick={() =>
-                          setPreviewMaterial(
-                            previewMaterial && previewMaterial.id === item.id ? null : item
-                          )
+                          setPreviewMaterial(isOpen ? null : item)
                         }
                         className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-400 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                       >
-                        <Eye className="w-3.5 h-3.5" />
+                        {isVideo ? <Play className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         <span>
-                          {previewMaterial && previewMaterial.id === item.id
-                            ? 'Zamknij podgląd'
+                          {isOpen
+                            ? isVideo
+                              ? 'Zamknij wideo'
+                              : 'Zamknij podgląd'
+                            : isVideo
+                            ? 'Odtwórz'
                             : 'Przeglądaj'}
                         </span>
                       </button>
 
                       <a
                         href={apiUrl(item.download_url)}
-                        download={item.filename || `${item.title}.pdf`}
+                        download={item.filename || `${item.title}${isVideo ? '.mp4' : '.pdf'}`}
                         className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-colors"
                       >
                         <Download className="w-3.5 h-3.5" />
@@ -500,17 +510,25 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
                       )}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
 
-          {/* Wbudowany podgląd wybranego pliku PDF */}
-          {previewMaterial && (
+          {previewMaterial && (() => {
+            const isPreviewVideo =
+              previewMaterial.file_type === 'video' ||
+              (previewMaterial.filename || '').toLowerCase().endsWith('.mp4');
+            return (
             <div className="bg-slate-950 border border-slate-800 rounded-xl overflow-hidden shadow-inner">
               <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-slate-800">
                 <div className="flex items-center gap-2 text-xs font-bold text-amber-400 truncate">
-                  <FileText className="w-3.5 h-3.5 shrink-0" />
+                  {isPreviewVideo ? (
+                    <Film className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <FileText className="w-3.5 h-3.5 shrink-0" />
+                  )}
                   <span className="truncate">Podgląd: {previewMaterial.title}</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -531,13 +549,24 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
                   </button>
                 </div>
               </div>
-              <iframe
-                src={apiUrl(previewMaterial.view_url)}
-                title={previewMaterial.title}
-                className="w-full h-[520px] bg-slate-900"
-              />
+              {isPreviewVideo ? (
+                <video
+                  key={previewMaterial.id}
+                  src={apiUrl(previewMaterial.view_url)}
+                  controls
+                  playsInline
+                  className="w-full max-h-[520px] bg-black"
+                />
+              ) : (
+                <iframe
+                  src={apiUrl(previewMaterial.view_url)}
+                  title={previewMaterial.title}
+                  className="w-full h-[520px] bg-slate-900"
+                />
+              )}
             </div>
-          )}
+            );
+          })()}
         </div>
 
       </div>

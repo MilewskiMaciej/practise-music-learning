@@ -23,6 +23,7 @@ from .views import (
     AnswerCallView,
     CallCandidateView,
     EndCallView,
+    CallPianoStateView,
     FigmaTokensView,
     CreateRoomView,
     RoomDetailView,
@@ -36,7 +37,6 @@ from .views import (
 )
 
 urlpatterns = [
-    # Status & Auth & Figma specs
     path('status/', StatusView.as_view(), name='status'),
     path('auth/register/', RegisterView.as_view(), name='auth-register'),
     path('auth/check-username/', CheckUsernameView.as_view(), name='auth-check-username'),
@@ -60,20 +60,18 @@ urlpatterns = [
     path('calls/<str:call_id>/answer/', AnswerCallView.as_view(), name='call-answer'),
     path('calls/<str:call_id>/candidate/', CallCandidateView.as_view(), name='call-candidate'),
     path('calls/<str:call_id>/end/', EndCallView.as_view(), name='call-end'),
+    path('calls/<str:call_id>/piano/', CallPianoStateView.as_view(), name='call-piano'),
     path('figma-tokens/', FigmaTokensView.as_view(), name='figma-tokens'),
     
-    # WebRTC Jam Rooms signaling
     path('rooms/create/', CreateRoomView.as_view(), name='create-room'),
     path('rooms/<str:room_code>/', RoomDetailView.as_view(), name='room-detail'),
     path('rooms/<str:room_code>/answer/', JoinRoomAnswerView.as_view(), name='room-answer'),
     path('rooms/<str:room_code>/candidate/', AddCandidateView.as_view(), name='add-candidate'),
     path('rooms/<str:room_code>/reset/', ResetRoomView.as_view(), name='reset-room'),
     
-    # Performance Recordings
     path('recordings/', RecordingListCreateView.as_view(), name='recording-list-create'),
     path('recordings/<uuid:pk>/', RecordingDetailView.as_view(), name='recording-detail'),
     path('recordings/<uuid:pk>/export/', ExportRecordingView.as_view(), name='recording-export'),
     
-    # Synthesizer Presets
     path('presets/', PresetListCreateView.as_view(), name='preset-list-create'),
 ]

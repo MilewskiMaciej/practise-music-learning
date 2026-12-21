@@ -327,6 +327,13 @@ class DeleteAccountView(APIView):
         )
 
 
+def _get_material_media_info(filename):
+    lower = (filename or '').lower()
+    if lower.endswith('.mp4'):
+        return ('video', 'video/mp4', 'material.mp4')
+    return ('pdf', 'application/pdf', 'material.pdf')
+
+
 def serialize_material(material):
     filename = material.file_name or (os.path.basename(material.file.name) if material.file else '')
     file_size = material.file_size or 0
@@ -335,6 +342,7 @@ def serialize_material(material):
             file_size = material.file.size
         except Exception:
             file_size = 0
+    file_type, content_type, _ = _get_material_media_info(filename)
     uploader_full_name = f"{material.uploaded_by.first_name} {material.uploaded_by.last_name}".strip()
     return {
         'id': material.id,
@@ -342,6 +350,8 @@ def serialize_material(material):
         'category': material.category or 'Ogólne',
         'description': material.description,
         'filename': filename,
+        'file_type': file_type,
+        'content_type': content_type,
         'file_size': file_size,
         'uploaded_by': uploader_full_name or material.uploaded_by.username,
         'uploaded_by_username': material.uploaded_by.username,
@@ -394,26 +404,29 @@ class StudyMaterialListCreateView(APIView):
         role = profile.role if profile else 'student'
         if role != 'teacher':
             return Response(
-                {'error': 'Tylko użytkownik z rolą nauczyciela może dodawać materiały PDF.'},
+                {'error': 'Tylko użytkownik z rolą nauczyciela może dodawać materiały.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
         if not uploaded_file:
             return Response(
-                {'error': 'Proszę wybrać plik PDF do przesłania.'},
+                {'error': 'Proszę wybrać plik PDF lub wideo MP4 do przesłania.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if not uploaded_file.name.lower().endswith('.pdf'):
+        lower_name = uploaded_file.name.lower()
+        if not (lower_name.endswith('.pdf') or lower_name.endswith('.mp4')):
             return Response(
-                {'error': 'Dozwolone są wyłącznie pliki w formacie PDF (.pdf).'},
+                {'error': 'Dozwolone są wyłącznie pliki PDF (.pdf) oraz wideo MP4 (.mp4).'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        max_pdf_bytes = 20 * 1024 * 1024
-        if uploaded_file.size > max_pdf_bytes:
+        is_video = lower_name.endswith('.mp4')
+        max_bytes = (50 if is_video else 20) * 1024 * 1024
+        if uploaded_file.size > max_bytes:
+            limit_mb = 50 if is_video else 20
             return Response(
-                {'error': 'Plik PDF jest za duży (maksymalnie 20 MB).'},
+                {'error': f'Plik jest za duży (maksymalnie {limit_mb} MB).'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -435,7 +448,7 @@ class StudyMaterialListCreateView(APIView):
 
         return Response(
             {
-                'message': 'Materiał PDF został pomyślnie przesłany.',
+                'message': 'Materiał został pomyślnie przesłany.',
                 'material': serialize_material(material),
             },
             status=status.HTTP_201_CREATED,
@@ -459,14 +472,34 @@ class StudyMaterialFileView(APIView):
 
     def get(self, request, pk):
         material = get_object_or_404(StudyMaterial, pk=pk)
-        filename = material.file_name or (os.path.basename(material.file.name) if material.file else 'material.pdf')
+        raw_filename = material.file_name or (os.path.basename(material.file.name) if material.file else '')
+        _, content_type, fallback_name = _get_material_media_info(raw_filename)
+        filename = raw_filename or fallback_name
 
         if material.file_data:
-            pdf_bytes = bytes(material.file_data)
-            response = HttpResponse(pdf_bytes, content_type='application/pdf')
-            response['Content-Length'] = str(len(pdf_bytes))
+            raw_bytes = bytes(material.file_data)
+            total_len = len(raw_bytes)
+            range_header = (request.META.get('HTTP_RANGE') or '').strip()
+            if range_header.startswith('bytes='):
+                range_spec = range_header[6:].split(',')[0].strip()
+                parts = range_spec.split('-', 1)
+                try:
+                    start = int(parts[0]) if parts[0] else 0
+                    end = int(parts[1]) if len(parts) > 1 and parts[1] else total_len - 1
+                except ValueError:
+                    start, end = 0, total_len - 1
+                start = max(0, min(start, total_len - 1)) if total_len > 0 else 0
+                end = max(start, min(end, total_len - 1)) if total_len > 0 else 0
+                chunk = raw_bytes[start:end + 1]
+                response = HttpResponse(chunk, status=206, content_type=content_type)
+                response['Content-Length'] = str(len(chunk))
+                response['Content-Range'] = f'bytes {start}-{end}/{total_len}'
+            else:
+                response = HttpResponse(raw_bytes, content_type=content_type)
+                response['Content-Length'] = str(total_len)
+            response['Accept-Ranges'] = 'bytes'
         elif material.file and os.path.exists(material.file.path):
-            response = FileResponse(open(material.file.path, 'rb'), content_type='application/pdf')
+            response = FileResponse(open(material.file.path, 'rb'), content_type=content_type)
         else:
             return Response({'error': 'Plik nie istnieje na serwerze.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -482,12 +515,14 @@ class StudyMaterialDownloadView(APIView):
 
     def get(self, request, pk):
         material = get_object_or_404(StudyMaterial, pk=pk)
-        filename = material.file_name or (os.path.basename(material.file.name) if material.file else 'material.pdf')
+        raw_filename = material.file_name or (os.path.basename(material.file.name) if material.file else '')
+        _, content_type, fallback_name = _get_material_media_info(raw_filename)
+        filename = raw_filename or fallback_name
 
         if material.file_data:
-            pdf_bytes = bytes(material.file_data)
-            response = HttpResponse(pdf_bytes, content_type='application/pdf')
-            response['Content-Length'] = str(len(pdf_bytes))
+            raw_bytes = bytes(material.file_data)
+            response = HttpResponse(raw_bytes, content_type=content_type)
+            response['Content-Length'] = str(len(raw_bytes))
             response['Content-Disposition'] = _build_pdf_disposition('attachment', filename)
             return response
 
@@ -496,7 +531,7 @@ class StudyMaterialDownloadView(APIView):
                 open(material.file.path, 'rb'),
                 as_attachment=True,
                 filename=filename,
-                content_type='application/pdf',
+                content_type=content_type,
             )
 
         return Response({'error': 'Plik nie istnieje na serwerze.'}, status=status.HTTP_404_NOT_FOUND)
@@ -514,6 +549,7 @@ def serialize_consultation(booking):
         'date': booking.date.isoformat() if hasattr(booking.date, 'isoformat') else str(booking.date),
         'time_slot': booking.time_slot,
         'topic': booking.topic,
+        'is_completed': booking.is_completed,
         'is_cancelled': booking.is_cancelled,
         'cancel_reason': booking.cancel_reason,
         'cancelled_by': booking.cancelled_by,
@@ -825,6 +861,24 @@ class ConsultationListCreateView(APIView):
 class ConsultationDetailView(APIView):
     authentication_classes = []
 
+    def patch(self, request, pk):
+        booking = get_object_or_404(ConsultationBooking, pk=pk)
+        user_id = request.data.get('user_id')
+        if not user_id or int(user_id) != booking.teacher_id:
+            return Response(
+                {'error': 'Tylko przypisany nauczyciel może oznaczyć konsultację jako wykonaną.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        booking.is_completed = bool(request.data.get('is_completed', False))
+        booking.save(update_fields=['is_completed'])
+        return Response(
+            {
+                'message': 'Status konsultacji został zaktualizowany.',
+                'booking': serialize_consultation(booking),
+            },
+            status=status.HTTP_200_OK,
+        )
+
     def delete(self, request, pk):
         booking = get_object_or_404(ConsultationBooking, pk=pk)
         reason = (request.data.get('reason') or '').strip()
@@ -842,7 +896,6 @@ class ConsultationDetailView(APIView):
         )
 
 
-# In-memory ephemeral typing status: {(sender_id, recipient_id): last_timestamp}
 TYPING_STATUS = {}
 TYPING_TTL_SECONDS = 4.0
 
@@ -971,8 +1024,6 @@ class TypingStatusView(APIView):
         return Response({'status': 'ok'}, status=status.HTTP_200_OK)
 
 
-# ==================== WebRTC Audio / Video Calls (DB-backed) ====================
-
 def serialize_call(session):
     return {
         'call_id': session.call_id,
@@ -993,7 +1044,11 @@ def serialize_call(session):
 def prune_old_calls():
     now = timezone.now()
     CallSession.objects.filter(
-        status__in=['ended', 'rejected'],
+        status='ringing',
+        created_at__lt=now - timedelta(seconds=32),
+    ).update(status='missed', updated_at=now)
+    CallSession.objects.filter(
+        status__in=['ended', 'rejected', 'missed'],
         updated_at__lt=now - timedelta(seconds=30),
     ).delete()
     CallSession.objects.filter(
@@ -1028,7 +1083,6 @@ class StartCallView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        # End any previous active/ringing calls involving caller or callee
         CallSession.objects.filter(
             status__in=['ringing', 'active']
         ).filter(
@@ -1126,15 +1180,95 @@ class EndCallView(APIView):
 
     def post(self, request, call_id):
         action = request.data.get('action', 'end')
-        new_status = 'rejected' if action == 'reject' else 'ended'
+        if action == 'reject':
+            new_status = 'rejected'
+        elif action == 'missed':
+            new_status = 'missed'
+        else:
+            new_status = 'ended'
         CallSession.objects.filter(call_id=call_id).update(
             status=new_status,
+            student_active_notes=[],
+            teacher_active_notes=[],
             updated_at=timezone.now(),
         )
         return Response({'status': new_status}, status=status.HTTP_200_OK)
 
 
+class CallPianoStateView(APIView):
+    authentication_classes = []
 
+    def get(self, request, call_id):
+        role = (request.query_params.get('role') or 'teacher').strip().lower()
+        session = (
+            CallSession.objects.filter(call_id=call_id)
+            .values(
+                'status',
+                'student_active_notes',
+                'student_base_octave',
+                'teacher_active_notes',
+                'teacher_base_octave',
+            )
+            .first()
+        )
+        if not session or session['status'] != 'active':
+            return Response(
+                {
+                    'status': session['status'] if session else 'ended',
+                    'peer_notes': [],
+                    'peer_base_octave': 3,
+                    'notes': [],
+                    'base_octave': 3,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        if role == 'student':
+            peer_notes = session['teacher_active_notes'] or []
+            peer_octave = session['teacher_base_octave'] or 3
+        else:
+            peer_notes = session['student_active_notes'] or []
+            peer_octave = session['student_base_octave'] or 3
+
+        return Response(
+            {
+                'status': session['status'],
+                'peer_notes': peer_notes,
+                'peer_base_octave': peer_octave,
+                'notes': peer_notes,
+                'base_octave': peer_octave,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    def post(self, request, call_id):
+        role = (request.data.get('role') or 'student').strip().lower()
+        notes = request.data.get('notes')
+        if not isinstance(notes, list):
+            notes = []
+        clean_notes = [str(n) for n in notes[:24]]
+        try:
+            base_octave = int(request.data.get('base_octave', 3))
+        except (TypeError, ValueError):
+            base_octave = 3
+        base_octave = max(1, min(6, base_octave))
+
+        if role == 'teacher':
+            CallSession.objects.filter(call_id=call_id, status='active').update(
+                teacher_active_notes=clean_notes,
+                teacher_base_octave=base_octave,
+                updated_at=timezone.now(),
+            )
+        else:
+            CallSession.objects.filter(call_id=call_id, status='active').update(
+                student_active_notes=clean_notes,
+                student_base_octave=base_octave,
+                updated_at=timezone.now(),
+            )
+        return Response(
+            {'status': 'ok', 'role': role, 'notes': clean_notes, 'base_octave': base_octave},
+            status=status.HTTP_200_OK,
+        )
 
 
 from .models import JamRoom, PerformanceRecording, SynthPreset
@@ -1149,10 +1283,6 @@ def generate_room_code():
     return f"JAM-{''.join(random.choices(chars, k=5))}"
 
 class StatusView(APIView):
-    """
-    Returns server health, database connection info (PostgreSQL vs SQLite),
-    and counts of stored records.
-    """
     def get(self, request):
         db_engine = settings.DATABASES['default']['ENGINE'].split('.')[-1]
         is_postgres = 'postgres' in db_engine.lower()
@@ -1175,10 +1305,6 @@ class StatusView(APIView):
         })
 
 class FigmaTokensView(APIView):
-    """
-    Exposes Figma Design System tokens (colors, dimensions, typography, key specs)
-    for inspection and export to Figma Tokens Studio.
-    """
     def get(self, request):
         tokens = {
             "$schema": "https://design-tokens.github.io/community-group/format/",
@@ -1217,14 +1343,12 @@ class FigmaTokensView(APIView):
         }
         return Response(tokens)
 
-# ==================== WebRTC Jam Rooms ====================
 
 class CreateRoomView(APIView):
     def post(self, request):
         host_name = request.data.get('host_name', 'Host Pianist')
         host_offer = request.data.get('offer', None)
         
-        # Unique room code
         code = generate_room_code()
         while JamRoom.objects.filter(room_code=code).exists():
             code = generate_room_code()
@@ -1250,7 +1374,6 @@ class RoomDetailView(APIView):
         return Response({"message": "Room deleted"}, status=status.HTTP_204_NO_CONTENT)
 
 class JoinRoomAnswerView(APIView):
-    """Guest submits SDP answer to connect with host."""
     def post(self, request, room_code):
         room = get_object_or_404(JamRoom, room_code=room_code.upper())
         guest_name = request.data.get('guest_name', 'Guest Pianist')
@@ -1262,7 +1385,6 @@ class JoinRoomAnswerView(APIView):
         return Response(JamRoomSerializer(room).data)
 
 class AddCandidateView(APIView):
-    """Submits an ICE candidate from either host or guest."""
     def post(self, request, room_code):
         room = get_object_or_404(JamRoom, room_code=room_code.upper())
         role = request.data.get('role', 'host')
@@ -1294,8 +1416,6 @@ class ResetRoomView(APIView):
         return Response(JamRoomSerializer(room).data)
 
 
-# ==================== Performance Recordings ====================
-
 class RecordingListCreateView(APIView):
     def get(self, request):
         recordings = PerformanceRecording.objects.all()[:50]
@@ -1319,7 +1439,6 @@ class RecordingDetailView(APIView):
         return Response({"message": "Recording deleted"}, status=status.HTTP_204_NO_CONTENT)
 
 class ExportRecordingView(APIView):
-    """Export recording as downloadable JSON melody file."""
     def get(self, request, pk):
         recording = get_object_or_404(PerformanceRecording, pk=pk)
         payload = {
@@ -1340,11 +1459,8 @@ class ExportRecordingView(APIView):
         return response
 
 
-# ==================== Synthesizer Presets ====================
-
 class PresetListCreateView(APIView):
     def get(self, request):
-        # Auto seed if empty
         if not SynthPreset.objects.exists():
             default_presets = [
                 {

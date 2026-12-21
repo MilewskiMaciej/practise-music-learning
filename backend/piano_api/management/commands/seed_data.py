@@ -5,7 +5,6 @@ class Command(BaseCommand):
     help = 'Seed initial synth presets and sample recordings'
 
     def handle(self, *args, **options):
-        # Presets
         presets_data = [
             {
                 "name": "Concert Grand",
@@ -97,7 +96,6 @@ class Command(BaseCommand):
             if created:
                 self.stdout.write(self.style.SUCCESS(f"Created preset: {obj.name}"))
 
-        # Sample Demo Melody: Chopin Prelude in E Minor theme / Ode to Joy
         sample_notes = [
             {"note": "E4", "time": 0.0, "duration": 0.4, "velocity": 0.8},
             {"note": "E4", "time": 0.5, "duration": 0.4, "velocity": 0.8},

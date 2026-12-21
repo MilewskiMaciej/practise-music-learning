@@ -22,17 +22,18 @@ async function getRtcConfig() {
     { urls: 'stun:stun3.l.google.com:19302' },
   ];
 
-  // Optional free Metered.ca TURN API (50GB/month free):
-  // Set VITE_METERED_DOMAIN (e.g. myapp.metered.live) & VITE_METERED_API_KEY on Render (Frontend Static Site)
   const meteredDomain = (import.meta.env.VITE_METERED_DOMAIN || '').trim();
   const meteredKey = (import.meta.env.VITE_METERED_API_KEY || '').trim();
   if (meteredDomain && meteredKey) {
     try {
       let host = meteredDomain.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
       if (!host.includes('.')) {
-        host = `${host}.metered.live`;
+        host = `${host
+}.metered.live`;
       }
-      const res = await fetch(`https://${host}/api/v1/turn/credentials?apiKey=${encodeURIComponent(meteredKey)}`);
+      const res = await fetch(`https://${host
+}/api/v1/turn/credentials?apiKey=${encodeURIComponent(meteredKey)
+}`);
       if (res.ok) {
         const dynamicServers = await res.json();
         if (Array.isArray(dynamicServers) && dynamicServers.length > 0) {
@@ -52,7 +53,6 @@ async function getRtcConfig() {
     console.warn('[WebRTC] Brak zmiennych VITE_METERED_DOMAIN / VITE_METERED_API_KEY — używam tylko STUN.');
   }
 
-  // Optional manual TURN server credentials
   if (import.meta.env.VITE_TURN_URL) {
     iceServers.unshift({
       urls: import.meta.env.VITE_TURN_URL,
@@ -71,32 +71,37 @@ async function getRtcConfig() {
   };
 }
 
-// Boost Opus audio bitrate (128 kbps) and disable DTX silence chopping in SDP
 function enhanceOpusSdp(sdp, bitrate = 128000) {
   if (!sdp) return sdp;
   const opusMatch = sdp.match(/a=rtpmap:(\d+)\s+opus\/48000/i);
   if (!opusMatch) return sdp;
   const pt = opusMatch[1];
-  const fmtpRegex = new RegExp(`a=fmtp:${pt} ([^\\r\\n]+)`);
+  const fmtpRegex = new RegExp(`a=fmtp:${pt
+} ([^\\r\\n]+)`);
   if (fmtpRegex.test(sdp)) {
     return sdp.replace(fmtpRegex, (match, params) => {
       let updated = params;
       if (!/maxaveragebitrate=/i.test(updated)) {
-        updated += `;maxaveragebitrate=${bitrate}`;
+        updated += `;maxaveragebitrate=${bitrate
+}`;
       }
       if (!/usedtx=/i.test(updated)) {
         updated += ';usedtx=0';
       }
-      return `a=fmtp:${pt} ${updated}`;
+      return `a=fmtp:${pt
+} ${updated
+}`;
     });
   }
   return sdp.replace(
-    new RegExp(`(a=rtpmap:${pt} opus\\/48000[^\\r\\n]*)`, 'i'),
-    `$1\r\na=fmtp:${pt} minptime=10;useinbandfec=1;maxaveragebitrate=${bitrate};usedtx=0`
+    new RegExp(`(a=rtpmap:${pt
+} opus\\/48000[^\\r\\n]*)`, 'i'),
+    `$1\r\na=fmtp:${pt
+} minptime=10;useinbandfec=1;maxaveragebitrate=${bitrate
+};usedtx=0`
   );
 }
 
-// Wait briefly for initial ICE candidates to be embedded directly in SDP offer/answer
 function waitForIceGathering(pc, timeoutMs = 1500) {
   if (pc.iceGatheringState === 'complete') return Promise.resolve();
   return new Promise((resolve) => {
@@ -118,11 +123,13 @@ function waitForIceGathering(pc, timeoutMs = 1500) {
 function formatDuration(seconds) {
   const mins = String(Math.floor(seconds / 60)).padStart(2, '0');
   const secs = String(seconds % 60).padStart(2, '0');
-  return `${mins}:${secs}`;
+  return `${mins
+}:${secs
+}`;
 }
 
 export default function CallWindow({ currentUser }) {
-  // Capture query params once on mount so re-renders never lose callType / peer info
+
   const [callParams] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     return {
@@ -136,7 +143,6 @@ export default function CallWindow({ currentUser }) {
 
   const { mode, callType, paramCallId, paramPeerId, paramPeerName } = callParams;
 
-  // 'connecting' | 'ringing' | 'active' | 'ended'
   const [status, setStatus] = useState('connecting');
   const [peerName, setPeerName] = useState(paramPeerName);
   const [isMuted, setIsMuted] = useState(false);
@@ -210,7 +216,8 @@ export default function CallWindow({ currentUser }) {
       const cid = callIdRef.current;
       if (!cid || endedRef.current) return;
       endedRef.current = true;
-      fetch(apiUrl(`/api/calls/${cid}/end/`), {
+      fetch(apiUrl(`/api/calls/${cid
+}/end/`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action }),
@@ -222,17 +229,28 @@ export default function CallWindow({ currentUser }) {
     [notifyOtherTabs]
   );
 
-  // Set window title
   useEffect(() => {
-    document.title = `${callType === 'video' ? 'Rozmowa wideo' : 'Rozmowa audio'} — ${peerName} | Practice Music Learning`;
+    document.title = `${callType === 'video' ? 'Rozmowa wideo' : 'Rozmowa audio'
+} — ${peerName
+} | Practice Music Learning`;
   }, [callType, peerName]);
 
-  // Call duration timer
   useEffect(() => {
     if (status !== 'active') return;
     const id = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(id);
   }, [status]);
+
+  useEffect(() => {
+    if (status !== 'ringing') return;
+    const timeoutId = setTimeout(() => {
+      endCallOnServer('missed');
+      stopMedia();
+      setEndReason('Połączenie nieodebrane');
+      setStatus('ended');
+    }, 30000);
+    return () => clearTimeout(timeoutId);
+  }, [status, endCallOnServer, stopMedia]);
 
   const tryPlayElement = useCallback((el, isRemote = false) => {
     if (!el || !el.srcObject) return;
@@ -244,7 +262,6 @@ export default function CallWindow({ currentUser }) {
     }
   }, []);
 
-  // Attach streams to video/audio elements ONLY when srcObject actually changes (prevents mobile video stutter)
   useEffect(() => {
     if (localVideoRef.current) {
       const targetLocal =
@@ -270,7 +287,6 @@ export default function CallWindow({ currentUser }) {
     }
   }, [status, isCameraOff, isScreenSharing, tryPlayElement]);
 
-  // Initialize WebRTC call on mount
   useEffect(() => {
     if (!currentUser || startedRef.current) return;
     startedRef.current = true;
@@ -305,7 +321,7 @@ export default function CallWindow({ currentUser }) {
         try {
           stream = await navigator.mediaDevices.getUserMedia(mediaConstraints);
         } catch {
-          // Fallback to basic constraints if device rejects ideal width/height
+
           stream = await navigator.mediaDevices.getUserMedia({
             audio: true,
             video: callType === 'video',
@@ -375,7 +391,8 @@ export default function CallWindow({ currentUser }) {
           if (!event.candidate) return;
           const candJson = event.candidate.toJSON ? event.candidate.toJSON() : event.candidate;
           if (callIdRef.current) {
-            fetch(apiUrl(`/api/calls/${callIdRef.current}/candidate/`), {
+            fetch(apiUrl(`/api/calls/${callIdRef.current
+}/candidate/`), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ role: myRoleRef.current, candidate: candJson }),
@@ -420,7 +437,8 @@ export default function CallWindow({ currentUser }) {
           callIdRef.current = session.call_id;
           setPeerName(session.callee_name || paramPeerName);
           for (const cand of bufferedCandidates) {
-            fetch(apiUrl(`/api/calls/${session.call_id}/candidate/`), {
+            fetch(apiUrl(`/api/calls/${session.call_id
+}/candidate/`), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ role: 'caller', candidate: cand }),
@@ -429,9 +447,11 @@ export default function CallWindow({ currentUser }) {
           setStatus('ringing');
           notifyOtherTabs();
         } else {
-          // Incoming call: fetch offer and send SDP answer
+
           const callRes = await fetch(
-            apiUrl(`/api/calls/active/?user_id=${currentUser.id}&call_id=${paramCallId}`),
+            apiUrl(`/api/calls/active/?user_id=${currentUser.id
+}&call_id=${paramCallId
+}`),
             { cache: 'no-store' }
           );
           const callData = await callRes.json();
@@ -464,7 +484,8 @@ export default function CallWindow({ currentUser }) {
           await pc.setLocalDescription(enhancedAnswer);
           await waitForIceGathering(pc, 2500);
 
-          const ansRes = await fetch(apiUrl(`/api/calls/${session.call_id}/answer/`), {
+          const ansRes = await fetch(apiUrl(`/api/calls/${session.call_id
+}/answer/`), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -482,7 +503,8 @@ export default function CallWindow({ currentUser }) {
           }
 
           for (const cand of bufferedCandidates) {
-            fetch(apiUrl(`/api/calls/${session.call_id}/candidate/`), {
+            fetch(apiUrl(`/api/calls/${session.call_id
+}/candidate/`), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ role: 'callee', candidate: cand }),
@@ -515,7 +537,6 @@ export default function CallWindow({ currentUser }) {
     };
   }, [currentUser, mode, callType, paramCallId, paramPeerId, paramPeerName, stopMedia, endCallOnServer, notifyOtherTabs]);
 
-  // Poll signaling state for SDP answer, ICE candidates, and remote hangup
   useEffect(() => {
     if (!currentUser || status === 'ended') return;
 
@@ -524,19 +545,28 @@ export default function CallWindow({ currentUser }) {
       if (!cid) return;
       try {
         const res = await fetch(
-          apiUrl(`/api/calls/active/?user_id=${currentUser.id}&call_id=${cid}`),
+          apiUrl(`/api/calls/active/?user_id=${currentUser.id
+}&call_id=${cid
+}`),
           { cache: 'no-store' }
         );
         if (!res.ok) return;
         const data = await res.json();
         const remoteCall = data.call;
 
-        if (!remoteCall || remoteCall.status === 'ended' || remoteCall.status === 'rejected') {
+        if (
+          !remoteCall ||
+          remoteCall.status === 'ended' ||
+          remoteCall.status === 'rejected' ||
+          remoteCall.status === 'missed'
+        ) {
           endedRef.current = true;
           stopMedia();
           setEndReason(
             remoteCall?.status === 'rejected'
               ? 'Rozmówca odrzucił połączenie.'
+              : remoteCall?.status === 'missed'
+              ? 'Połączenie nieodebrane'
               : 'Rozmowa została zakończona.'
           );
           setStatus('ended');
@@ -693,13 +723,13 @@ export default function CallWindow({ currentUser }) {
       }
       setIsScreenSharing(true);
     } catch {
-      // User cancelled screen picker or denied permission
+
     }
   };
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between font-sans select-none">
-      {/* Górny pasek okna rozmowy */}
+
       <header className="border-b border-slate-800 bg-slate-900/95 px-5 py-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shrink-0">
@@ -718,27 +748,28 @@ export default function CallWindow({ currentUser }) {
         <div className="flex items-center gap-2 shrink-0">
           {status !== 'ended' && (
             <span
-              className={`w-2.5 h-2.5 rounded-full animate-pulse ${
-                iceStatus === 'connected' || iceStatus === 'completed'
+              className={`w-2.5 h-2.5 rounded-full animate-pulse ${                iceStatus === 'connected' || iceStatus === 'completed'
                   ? 'bg-emerald-400'
                   : iceStatus === 'failed' || iceStatus === 'disconnected'
                   ? 'bg-red-400'
                   : 'bg-amber-400'
-              }`}
-              title={`WebRTC ICE: ${iceStatus} | TURN: ${hasTurn === true ? 'aktywny' : hasTurn === false ? 'brak' : 'sprawdzanie'}`}
+}`}
+              title={`WebRTC ICE: ${iceStatus
+} | TURN: ${hasTurn === true ? 'aktywny' : hasTurn === false ? 'brak' : 'sprawdzanie'
+}`}
             />
           )}
           <span className="text-xs font-mono font-bold text-amber-400">
             {status === 'active'
-              ? `${formatDuration(seconds)}${
-                  iceStatus === 'connected' || iceStatus === 'completed'
+              ? `${formatDuration(seconds)
+}${                  iceStatus === 'connected' || iceStatus === 'completed'
                     ? ' • Połączono'
                     : iceStatus === 'failed'
                     ? hasTurn === false
                       ? ' • Brak P2P (brak TURN)'
                       : ' • Brak P2P'
                     : ' • Łączenie...'
-                }`
+}`
               : status === 'ringing'
               ? 'Dzwonienie...'
               : status === 'connecting'
@@ -748,7 +779,6 @@ export default function CallWindow({ currentUser }) {
         </div>
       </header>
 
-      {/* Główny obszar rozmowy */}
       <main className="flex-1 flex flex-col items-center justify-center p-3 sm:p-4">
         {error && (
           <div className="w-full max-w-md mb-4 flex items-center gap-2 bg-red-500/10 border border-red-500/30 text-red-300 text-xs px-4 py-3 rounded-xl">
@@ -828,15 +858,15 @@ export default function CallWindow({ currentUser }) {
               autoPlay
               playsInline
               muted
-              className={`absolute bottom-4 right-4 w-44 sm:w-56 h-28 sm:h-36 rounded-xl object-cover border-2 border-amber-500/70 shadow-xl bg-slate-950 ${
-                isCameraOff && !isScreenSharing ? 'opacity-20' : ''
-              }`}
+              className={`absolute bottom-4 right-4 w-44 sm:w-56 h-28 sm:h-36 rounded-xl object-cover border-2 border-amber-500/70 shadow-xl bg-slate-950 ${                isCameraOff && !isScreenSharing ? 'opacity-20' : ''
+}`}
             />
           </div>
         ) : (
           <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-10 text-center space-y-4 max-w-md w-full shadow-2xl">
             <div className="w-20 h-20 mx-auto rounded-full bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400">
-              <Phone className={`w-9 h-9 ${status !== 'active' ? 'animate-pulse' : ''}`} />
+              <Phone className={`w-9 h-9 ${status !== 'active' ? 'animate-pulse' : ''
+}`} />
             </div>
             <div className="space-y-1">
               <h2 className="text-lg font-bold text-white">{peerName}</h2>
@@ -853,18 +883,16 @@ export default function CallWindow({ currentUser }) {
         )}
       </main>
 
-      {/* Dolny pasek kontrolek */}
       {status !== 'ended' && (
         <footer className="border-t border-slate-800 bg-slate-900/95 px-5 py-4 flex items-center justify-center gap-4">
           <button
             type="button"
             onClick={toggleMute}
             title={isMuted ? 'Włącz mikrofon' : 'Wycisz mikrofon'}
-            className={`p-3 rounded-xl border transition-colors cursor-pointer ${
-              isMuted
+            className={`p-3 rounded-xl border transition-colors cursor-pointer ${              isMuted
                 ? 'bg-red-500/15 border-red-500/40 text-red-400'
                 : 'bg-slate-950 border-slate-800 text-slate-200 hover:border-amber-500/50 hover:text-amber-400'
-            }`}
+}`}
           >
             {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
           </button>
@@ -875,11 +903,10 @@ export default function CallWindow({ currentUser }) {
                 type="button"
                 onClick={toggleCamera}
                 title={isCameraOff ? 'Włącz kamerę' : 'Wyłącz kamerę'}
-                className={`p-3 rounded-xl border transition-colors cursor-pointer ${
-                  isCameraOff
+                className={`p-3 rounded-xl border transition-colors cursor-pointer ${                  isCameraOff
                     ? 'bg-red-500/15 border-red-500/40 text-red-400'
                     : 'bg-slate-950 border-slate-800 text-slate-200 hover:border-amber-500/50 hover:text-amber-400'
-                }`}
+}`}
               >
                 {isCameraOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
               </button>
@@ -888,11 +915,10 @@ export default function CallWindow({ currentUser }) {
                 type="button"
                 onClick={toggleScreenShare}
                 title={isScreenSharing ? 'Zatrzymaj udostępnianie ekranu' : 'Udostępnij ekran'}
-                className={`px-3.5 py-3 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
-                  isScreenSharing
+                className={`px-3.5 py-3 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${                  isScreenSharing
                     ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold shadow-md shadow-amber-500/20'
                     : 'bg-slate-950 border-slate-800 text-slate-200 hover:border-amber-500/50 hover:text-amber-400'
-                }`}
+}`}
               >
                 {isScreenSharing ? (
                   <>

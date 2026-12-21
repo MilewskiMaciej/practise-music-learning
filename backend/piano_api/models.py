@@ -50,6 +50,7 @@ class ConsultationBooking(models.Model):
     date = models.DateField(db_index=True)
     time_slot = models.CharField(max_length=10)
     topic = models.CharField(max_length=200, blank=True, default="")
+    is_completed = models.BooleanField(default=False)
     is_cancelled = models.BooleanField(default=False)
     cancel_reason = models.CharField(max_length=500, blank=True, default="")
     cancelled_by = models.CharField(max_length=150, blank=True, default="")
@@ -92,6 +93,10 @@ class CallSession(models.Model):
     answer = models.JSONField(null=True, blank=True)
     caller_candidates = models.JSONField(default=list, blank=True)
     callee_candidates = models.JSONField(default=list, blank=True)
+    student_active_notes = models.JSONField(default=list, blank=True)
+    student_base_octave = models.IntegerField(default=3)
+    teacher_active_notes = models.JSONField(default=list, blank=True)
+    teacher_base_octave = models.IntegerField(default=3)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -102,26 +107,16 @@ class CallSession(models.Model):
         return f"Call {self.call_id} ({self.caller.username} -> {self.callee.username}, {self.status})"
 
 
-
-
-
-
 class JamRoom(models.Model):
-    """
-    WebRTC Signaling room for real-time collaborative piano jam sessions.
-    Stores session descriptions (SDP offers/answers) and ICE candidate signals.
-    """
     room_code = models.CharField(max_length=32, unique=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     host_name = models.CharField(max_length=64, default="Host Pianist")
     guest_name = models.CharField(max_length=64, blank=True, default="")
     
-    # WebRTC SDP payloads
     host_offer = models.JSONField(null=True, blank=True)
     guest_answer = models.JSONField(null=True, blank=True)
     
-    # ICE candidates lists
     host_candidates = models.JSONField(default=list, blank=True)
     guest_candidates = models.JSONField(default=list, blank=True)
     
@@ -132,10 +127,6 @@ class JamRoom(models.Model):
 
 
 class PerformanceRecording(models.Model):
-    """
-    Stores recorded piano performances with full timestamped note events,
-    dynamics (velocity), duration, and synth parameters.
-    """
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     title = models.CharField(max_length=120, default="Untitled Melody")
     performer = models.CharField(max_length=80, default="Anonymous Pianist")
@@ -143,7 +134,6 @@ class PerformanceRecording(models.Model):
     tempo = models.IntegerField(default=120)
     duration_seconds = models.FloatField(default=0.0)
     
-    # Timestamped note sequence: [{"note": "C4", "time": 0.2, "duration": 0.45, "velocity": 0.85}, ...]
     notes_data = models.JSONField(default=list)
     
     total_notes = models.IntegerField(default=0)
@@ -162,22 +152,16 @@ class PerformanceRecording(models.Model):
 
 
 class SynthPreset(models.Model):
-    """
-    Synthesizer sound presets (Acoustic, Electric Rhodes, FM Synth, 80s Poly, etc.)
-    with ADSR envelope and effect chain values.
-    """
     name = models.CharField(max_length=80, unique=True)
     description = models.CharField(max_length=200, blank=True, default="")
-    synth_type = models.CharField(max_length=40, default="PolySynth")  # PolySynth, AMSynth, FMSynth, DuoSynth
+    synth_type = models.CharField(max_length=40, default="PolySynth")
     oscillator_type = models.CharField(max_length=40, default="triangle")
     
-    # ADSR Envelope
     attack = models.FloatField(default=0.005)
     decay = models.FloatField(default=1.2)
     sustain = models.FloatField(default=0.3)
     release = models.FloatField(default=1.4)
     
-    # Filter & Effects Rack
     filter_cutoff = models.FloatField(default=4000.0)
     reverb_wet = models.FloatField(default=0.35)
     chorus_wet = models.FloatField(default=0.15)

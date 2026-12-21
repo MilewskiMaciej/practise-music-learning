@@ -18,8 +18,8 @@ import {
 } from 'lucide-react';
 
 export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackHome }) {
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
-  const [role, setRole] = useState('student'); // 'student' | 'teacher'
+  const [mode, setMode] = useState('login');
+  const [role, setRole] = useState('student');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [username, setUsername] = useState('');
@@ -34,7 +34,7 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
   const [loading, setLoading] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
-  const [usernameStatus, setUsernameStatus] = useState(null); // null | 'checking' | 'available' | 'taken' | 'too_short'
+  const [usernameStatus, setUsernameStatus] = useState(null);
 
   useEffect(() => {
     if (mode !== 'register') {
@@ -56,7 +56,8 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(
-          apiUrl(`/api/auth/check-username/?username=${encodeURIComponent(trimmed)}`),
+          apiUrl(`/api/auth/check-username/?username=${encodeURIComponent(trimmed)
+}`),
           { cache: 'no-store' }
         );
         if (!res.ok || cancelled) return;
@@ -152,7 +153,8 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
       }
       const failedRules = passwordRules.filter((r) => !r.valid);
       if (failedRules.length > 0) {
-        setError(`Hasło nie spełnia wymagań: ${failedRules.map((r) => r.label.toLowerCase()).join(', ')}.`);
+        setError(`Hasło nie spełnia wymagań: ${failedRules.map((r) => r.label.toLowerCase()).join(', ')
+}.`);
         return;
       }
       if (password !== confirmPassword) {
@@ -206,8 +208,7 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
   return (
     <main className="flex-1 flex flex-col items-center justify-center p-4 sm:p-8 max-w-6xl w-full mx-auto my-auto">
       <div className="w-full max-w-md">
-        
-        {/* Przycisk powrotu na stronę główną */}
+
         <button
           type="button"
           onClick={onBackHome}
@@ -217,7 +218,6 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
           <span>Powrót na stronę główną</span>
         </button>
 
-        {/* Karta autoryzacji w stylu pianina */}
         <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-md">
           {currentUser ? (
             <div className="flex flex-col items-center text-center space-y-5">
@@ -352,16 +352,15 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
             </div>
           ) : (
             <>
-              {/* Przełącznik zakładek: Logowanie / Rejestracja */}
+
               <div className="grid grid-cols-2 bg-slate-950 p-1 rounded-xl border border-slate-800 mb-6">
                 <button
                   type="button"
                   onClick={() => switchMode('login')}
-                  className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    mode === 'login'
+                  className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${                    mode === 'login'
                       ? 'bg-slate-800 text-amber-400 shadow-sm border border-slate-700/60'
                       : 'text-slate-400 hover:text-slate-200'
-                  }`}
+}`}
                 >
                   <LogIn className="w-3.5 h-3.5" />
                   <span>Logowanie</span>
@@ -370,25 +369,22 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                 <button
                   type="button"
                   onClick={() => switchMode('register')}
-                  className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    mode === 'register'
+                  className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${                    mode === 'register'
                       ? 'bg-slate-800 text-amber-400 shadow-sm border border-slate-700/60'
                       : 'text-slate-400 hover:text-slate-200'
-                  }`}
+}`}
                 >
                   <UserPlus className="w-3.5 h-3.5" />
                   <span>Rejestracja</span>
                 </button>
               </div>
 
-              {/* Nagłówek formularza */}
               <div className="mb-6">
                 <h2 className="text-lg font-bold text-white tracking-tight">
                   {mode === 'login' ? 'Zaloguj się na konto' : 'Utwórz nowe konto'}
                 </h2>
               </div>
 
-              {/* Komunikaty błędów i sukcesu */}
               {error && (
                 <div className="mb-4 flex items-center gap-2 bg-red-500/10 border border-red-500/30 text-red-300 text-xs px-3.5 py-2.5 rounded-xl">
                   <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
@@ -403,7 +399,6 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                 </div>
               )}
 
-              {/* Formularz */}
               <form onSubmit={handleSubmit} className="space-y-4">
                 {mode === 'register' && (
                   <div>
@@ -414,11 +409,10 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                       <button
                         type="button"
                         onClick={() => setRole('student')}
-                        className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                          role === 'student'
+                        className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${                          role === 'student'
                             ? 'bg-amber-500/15 border-amber-500 text-amber-400 shadow-sm'
                             : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
-                        }`}
+}`}
                       >
                         <GraduationCap className="w-4 h-4" />
                         <span>Student</span>
@@ -427,11 +421,10 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                       <button
                         type="button"
                         onClick={() => setRole('teacher')}
-                        className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                          role === 'teacher'
+                        className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${                          role === 'teacher'
                             ? 'bg-amber-500/15 border-amber-500 text-amber-400 shadow-sm'
                             : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
-                        }`}
+}`}
                       >
                         <BookOpen className="w-4 h-4" />
                         <span>Nauczyciel</span>
@@ -483,13 +476,12 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       placeholder={mode === 'login' ? 'np. jan_kowalski' : 'Wybierz nazwę użytkownika'}
-                      className={`w-full bg-slate-950 border rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none transition-colors ${
-                        mode === 'register' && usernameStatus === 'taken'
+                      className={`w-full bg-slate-950 border rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none transition-colors ${                        mode === 'register' && usernameStatus === 'taken'
                           ? 'border-red-500/70 focus:border-red-500'
                           : mode === 'register' && usernameStatus === 'available'
                             ? 'border-emerald-500/60 focus:border-emerald-500'
                             : 'border-slate-800 focus:border-amber-500/70'
-                      }`}
+}`}
                     />
                   </div>
                   {mode === 'register' && usernameStatus && (
@@ -568,14 +560,12 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                       {passwordRules.map((rule) => (
                         <li
                           key={rule.key}
-                          className={`flex items-center gap-2 text-[11px] transition-colors ${
-                            rule.valid ? 'text-emerald-400' : 'text-slate-400'
-                          }`}
+                          className={`flex items-center gap-2 text-[11px] transition-colors ${                            rule.valid ? 'text-emerald-400' : 'text-slate-400'
+}`}
                         >
                           <CheckCircle2
-                            className={`w-3.5 h-3.5 shrink-0 ${
-                              rule.valid ? 'text-emerald-400' : 'text-slate-600'
-                            }`}
+                            className={`w-3.5 h-3.5 shrink-0 ${                              rule.valid ? 'text-emerald-400' : 'text-slate-600'
+}`}
                           />
                           <span>{rule.label}</span>
                         </li>

@@ -53,7 +53,6 @@ export default function ContactPage({ currentUser, onBackToHome }) {
     } catch {}
   }, []);
 
-  // Poll messages, typing status, and incoming calls
   const fetchData = useCallback(
     async ({ silent = false } = {}) => {
       if (!currentUser) return;
@@ -61,18 +60,24 @@ export default function ContactPage({ currentUser, onBackToHome }) {
       try {
         const peerId = selectedPeerRef.current;
         const requests = [
-          fetch(apiUrl(`/api/messages/?user_id=${currentUser.id}`), { cache: 'no-store' }),
+          fetch(apiUrl(`/api/messages/?user_id=${currentUser.id
+}`), { cache: 'no-store' }),
           peerId
-            ? fetch(apiUrl(`/api/messages/typing/?user_id=${currentUser.id}&peer_id=${peerId}`), {
+            ? fetch(apiUrl(`/api/messages/typing/?user_id=${currentUser.id
+}&peer_id=${peerId
+}`), {
                 cache: 'no-store',
               })
             : Promise.resolve(null),
-          fetch(apiUrl(`/api/calls/active/?user_id=${currentUser.id}`), { cache: 'no-store' }),
-          fetch(apiUrl(`/api/teachers/assignment/?user_id=${currentUser.id}`), { cache: 'no-store' }),
+          fetch(apiUrl(`/api/calls/active/?user_id=${currentUser.id
+}`), { cache: 'no-store' }),
+          fetch(apiUrl(`/api/teachers/assignment/?user_id=${currentUser.id
+}`), { cache: 'no-store' }),
         ];
         if (!isTeacher) {
           requests.push(
-            fetch(apiUrl(`/api/teachers/?student_id=${currentUser.id}`), { cache: 'no-store' })
+            fetch(apiUrl(`/api/teachers/?student_id=${currentUser.id
+}`), { cache: 'no-store' })
           );
         }
 
@@ -93,7 +98,8 @@ export default function ContactPage({ currentUser, onBackToHome }) {
               .map((m) => String(m.id))
               .sort()
               .join('|');
-            localStorage.setItem(`piano_messages_seen_${currentUser.id}`, receivedSig);
+            localStorage.setItem(`piano_messages_seen_${currentUser.id
+}`, receivedSig);
           } catch {}
         }
 
@@ -138,7 +144,7 @@ export default function ContactPage({ currentUser, onBackToHome }) {
           }
         }
       } catch {
-        // silent fallback
+
       } finally {
         if (!silent) setLoading(false);
       }
@@ -180,7 +186,6 @@ export default function ContactPage({ currentUser, onBackToHome }) {
     };
   }, [fetchData]);
 
-  // Contact list: for student = assigned teacher; for teacher = assigned student + students who sent messages
   const contacts = useMemo(() => {
     if (!currentUser) return [];
     if (!isTeacher) {
@@ -259,7 +264,6 @@ export default function ContactPage({ currentUser, onBackToHome }) {
     }
   };
 
-  // Auto-select first contact for teachers when messages arrive
   useEffect(() => {
     if (isTeacher && contacts.length > 0 && !selectedPeerId) {
       setSelectedPeerId(contacts[0].id);
@@ -300,7 +304,6 @@ export default function ContactPage({ currentUser, onBackToHome }) {
     [currentUser, notifyOtherTabs]
   );
 
-  // Clear typing indicator on unmount or peer change
   useEffect(() => {
     const peerAtMount = selectedPeerId;
     return () => {
@@ -346,7 +349,7 @@ export default function ContactPage({ currentUser, onBackToHome }) {
   }, [activeThread.length, selectedPeerId, isPeerTyping]);
 
   const openCallPopup = (url) => {
-    // On mobile screens, navigate in the same tab so mobile browsers don't block popups or freeze camera
+
     if (window.innerWidth < 768) {
       window.location.href = url;
       return;
@@ -359,10 +362,14 @@ export default function ContactPage({ currentUser, onBackToHome }) {
     const win = window.open(
       url,
       'practice_music_call_window',
-      `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=no`
+      `width=${width
+},height=${height
+},left=${left
+},top=${top
+},resizable=yes,scrollbars=no`
     );
     if (!win) {
-      // Fallback if popup blocked
+
       window.location.href = url;
     } else {
       win.focus();
@@ -378,7 +385,9 @@ export default function ContactPage({ currentUser, onBackToHome }) {
       peerId: selectedContact.id,
       peerName: selectedContact.username,
     });
-    openCallPopup(`${appPath('/call')}?${qs.toString()}`);
+    openCallPopup(`${appPath('/call')
+}?${qs.toString()
+}`);
   };
 
   const handleAnswerIncomingCall = () => {
@@ -391,7 +400,9 @@ export default function ContactPage({ currentUser, onBackToHome }) {
       peerName: incomingCall.caller_name,
     });
     setIncomingCall(null);
-    openCallPopup(`${appPath('/call')}?${qs.toString()}`);
+    openCallPopup(`${appPath('/call')
+}?${qs.toString()
+}`);
   };
 
   const handleRejectIncomingCall = async () => {
@@ -399,7 +410,8 @@ export default function ContactPage({ currentUser, onBackToHome }) {
     const cid = incomingCall.call_id;
     setIncomingCall(null);
     try {
-      await fetch(apiUrl(`/api/calls/${cid}/end/`), {
+      await fetch(apiUrl(`/api/calls/${cid
+}/end/`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'reject' }),
@@ -437,7 +449,8 @@ export default function ContactPage({ currentUser, onBackToHome }) {
       } catch {}
 
       if (!res.ok) {
-        setError(data.error || `Błąd wysyłania wiadomości (${res.status}).`);
+        setError(data.error || `Błąd wysyłania wiadomości (${res.status
+}).`);
         setSending(false);
         return;
       }
@@ -472,7 +485,7 @@ export default function ContactPage({ currentUser, onBackToHome }) {
         )}
 
         <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-md space-y-6">
-          {/* Nagłówek */}
+
           <div className="flex items-center gap-3.5 pb-5 border-b border-slate-800">
             <div className="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
               <MessageSquare className="w-6 h-6" />
@@ -491,7 +504,6 @@ export default function ContactPage({ currentUser, onBackToHome }) {
             </div>
           )}
 
-          {/* Baner połączenia przychodzącego */}
           {incomingCall && (
             <div className="w-full bg-amber-500/10 border border-amber-500/40 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -519,7 +531,7 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Phone className="w-3.5 h-3.5" />
-                  <span>Odbierz w nowym oknie</span>
+                  <span>Odbierz</span>
                 </button>
                 <button
                   type="button"
@@ -533,7 +545,6 @@ export default function ContactPage({ currentUser, onBackToHome }) {
             </div>
           )}
 
-          {/* Widok wyboru nauczyciela (dla studenta, który jeszcze nie wybrał nauczyciela) */}
           {!isTeacher && !assignedTeacher ? (
             <div className="space-y-4">
               <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -571,20 +582,18 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                     return (
                       <div
                         key={t.id}
-                        className={`rounded-xl border p-4 flex flex-col justify-between gap-3 transition-all ${
-                          taken
+                        className={`rounded-xl border p-4 flex flex-col justify-between gap-3 transition-all ${                          taken
                             ? 'bg-slate-950/40 border-slate-800/70 opacity-65'
                             : 'bg-slate-950/80 border-slate-800 hover:border-amber-500/50'
-                        }`}
+}`}
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <div
-                              className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
-                                taken
+                              className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${                                taken
                                   ? 'bg-slate-900 border-slate-800 text-slate-500'
                                   : 'bg-amber-500/15 border-amber-500/30 text-amber-400'
-                              }`}
+}`}
                             >
                               <BookOpen className="w-5 h-5" />
                             </div>
@@ -618,11 +627,10 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                           type="button"
                           disabled={taken || Boolean(assigningTeacherId)}
                           onClick={() => handleAssignTeacher(t)}
-                          className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                            taken
+                          className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${                            taken
                               ? 'bg-slate-900 text-slate-500 border border-slate-800 cursor-not-allowed'
                               : 'bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 cursor-pointer shadow-md shadow-amber-500/15'
-                          }`}
+}`}
                         >
                           {taken ? (
                             <>
@@ -643,9 +651,9 @@ export default function ContactPage({ currentUser, onBackToHome }) {
               )}
             </div>
           ) : (
-          /* Dwukolumnowy układ dla nauczyciela / pełny czat z przypisanym nauczycielem dla studenta */
+
           <div className={isTeacher ? 'grid grid-cols-1 md:grid-cols-12 gap-5' : 'w-full'}>
-            {/* Lista studentów (tylko dla nauczyciela) */}
+
             {isTeacher && (
             <div className="md:col-span-4 bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-2 pt-1">
@@ -667,11 +675,10 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                         key={c.id}
                         type="button"
                         onClick={() => setSelectedPeerId(c.id)}
-                        className={`w-full text-left px-3 py-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${
-                          isActive
+                        className={`w-full text-left px-3 py-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${                          isActive
                             ? 'bg-amber-500/15 border-amber-500/50 text-amber-400'
                             : 'bg-slate-900/70 border-slate-800/80 text-slate-200 hover:border-slate-700 hover:bg-slate-900'
-                        }`}
+}`}
                       >
                         <div className="w-8 h-8 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-center shrink-0">
                           <GraduationCap className="w-4 h-4 text-amber-400" />
@@ -690,11 +697,11 @@ export default function ContactPage({ currentUser, onBackToHome }) {
             </div>
             )}
 
-            {/* Okno czatu */}
-            <div className={`${isTeacher ? 'md:col-span-8' : 'w-full'} bg-slate-950/70 border border-slate-800 rounded-xl flex flex-col h-[540px] overflow-hidden`}>
+            <div className={`${isTeacher ? 'md:col-span-8' : 'w-full'
+} bg-slate-950/70 border border-slate-800 rounded-xl flex flex-col h-[540px] overflow-hidden`}>
               {selectedContact ? (
                 <>
-                  {/* Pasek rozmówcy z przyciskami rozmowy audio / wideo w osobnym oknie */}
+
                   <div className="px-4 py-3 bg-slate-900/80 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <User className="w-4 h-4 text-amber-400 shrink-0" />
@@ -729,7 +736,6 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                     </div>
                   </div>
 
-                  {/* Wiadomości */}
                   <div className="flex-1 overflow-y-auto p-4 space-y-3">
                     {activeThread.length === 0 && !isPeerTyping ? (
                       <div className="h-full flex items-center justify-center text-xs text-slate-500 text-center">
@@ -741,14 +747,14 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                         return (
                           <div
                             key={m.id}
-                            className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
+                            className={`flex flex-col ${isMine ? 'items-end' : 'items-start'
+}`}
                           >
                             <div
-                              className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
-                                isMine
+                              className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${                                isMine
                                   ? 'bg-amber-500 text-slate-950 font-medium rounded-br-sm'
                                   : 'bg-slate-900 border border-slate-800 text-slate-100 rounded-bl-sm'
-                              }`}
+}`}
                             >
                               <p className="whitespace-pre-wrap break-words">{m.content}</p>
                             </div>
@@ -764,7 +770,6 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                       })
                     )}
 
-                    {/* Dymek pisania wiadomości */}
                     {isPeerTyping && (
                       <div className="flex flex-col items-start">
                         <div className="bg-slate-900 border border-slate-800 rounded-2xl rounded-bl-sm px-4 py-3 inline-flex items-center gap-1.5">
@@ -790,7 +795,6 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                     <div ref={messagesEndRef} />
                   </div>
 
-                  {/* Pole wpisywania wiadomości */}
                   <form
                     onSubmit={handleSend}
                     className="p-3 bg-slate-900/70 border-t border-slate-800 flex items-center gap-2"

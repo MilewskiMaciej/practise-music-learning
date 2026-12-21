@@ -79,26 +79,23 @@ export default function WebRTCJamRoom({
             WebRTC Collaborative Jam Room
           </h3>
         </div>
-        
-        {/* Live Status Pill */}
+
         <div className="flex items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-              connectionStatus === 'connected'
+            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${              connectionStatus === 'connected'
                 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
                 : connectionStatus === 'connecting'
                 ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
                 : 'bg-slate-800 text-slate-400 border border-slate-700'
-            }`}
+}`}
           >
             <span
-              className={`w-2 h-2 rounded-full ${
-                connectionStatus === 'connected'
+              className={`w-2 h-2 rounded-full ${                connectionStatus === 'connected'
                   ? 'bg-emerald-400 animate-ping'
                   : connectionStatus === 'connecting'
                   ? 'bg-amber-400 animate-pulse'
                   : 'bg-slate-500'
-              }`}
+}`}
             />
             {connectionStatus.toUpperCase()}
           </span>
@@ -111,11 +108,9 @@ export default function WebRTCJamRoom({
         </div>
       )}
 
-      {/* Main Connection Controls */}
       {connectionStatus === 'disconnected' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-          
-          {/* Host New Room */}
+
           <div className="p-3 bg-slate-950/80 rounded-lg border border-slate-800 flex flex-col justify-between gap-2">
             <div>
               <span className="font-bold text-slate-300 block mb-1">Host a Session</span>
@@ -132,7 +127,6 @@ export default function WebRTCJamRoom({
             </button>
           </div>
 
-          {/* Join Existing Room */}
           <div className="p-3 bg-slate-950/80 rounded-lg border border-slate-800 flex flex-col justify-between gap-2">
             <div>
               <span className="font-bold text-slate-300 block mb-1">Join Room</span>
@@ -158,7 +152,7 @@ export default function WebRTCJamRoom({
 
         </div>
       ) : (
-        /* Connected / In-Room State */
+
         <div className="space-y-3 text-xs">
           <div className="flex flex-wrap items-center justify-between bg-slate-950 p-2.5 rounded-lg border border-slate-800 gap-2">
             <div className="flex items-center gap-2">
@@ -194,7 +188,6 @@ export default function WebRTCJamRoom({
         </div>
       )}
 
-      {/* Virtual Partner Simulator (Instant Demo for Single User) */}
       <div className="mt-3 pt-3 border-t border-slate-800 flex items-center justify-between text-xs">
         <div className="flex items-center gap-2 text-slate-400">
           <Bot className="w-4 h-4 text-cyan-400" />
@@ -203,11 +196,10 @@ export default function WebRTCJamRoom({
         <button
           type="button"
           onClick={toggleVirtualPeer}
-          className={`flex items-center gap-1.5 px-3 py-1 rounded font-semibold cursor-pointer border transition-all ${
-            isDemoPeerActive
+          className={`flex items-center gap-1.5 px-3 py-1 rounded font-semibold cursor-pointer border transition-all ${            isDemoPeerActive
               ? 'bg-cyan-600 text-white border-cyan-400 shadow-[0_0_10px_rgba(6,182,212,0.4)]'
               : 'bg-slate-800 text-cyan-300 border-slate-700 hover:bg-slate-700'
-          }`}
+}`}
         >
           {isDemoPeerActive ? <Square className="w-3 h-3 fill-current" /> : <Play className="w-3 h-3 fill-current" />}
           <span>{isDemoPeerActive ? 'Stop Demo Peer' : 'Simulate Jam Partner'}</span>
@@ -216,4 +208,3 @@ export default function WebRTCJamRoom({
     </div>
   );
 }
-

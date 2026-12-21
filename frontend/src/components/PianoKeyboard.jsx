@@ -5,9 +5,8 @@ import {
   getKeyShortcutBadge,
   DUAL_ROW_KEYBOARD_MAPPINGS,
 } from '../audio/constants';
-import { ChevronLeft, ChevronRight, Music } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Music, Radio } from 'lucide-react';
 
-// Map physical KeyboardEvent.code to the key character so playing works regardless of Shift/CapsLock/IME
 const CODE_TO_KEY = {
   KeyZ: 'z',
   KeyX: 'x',
@@ -43,20 +42,20 @@ export default function PianoKeyboard({
   activePeerNotes,
   onNoteDown,
   onNoteUp,
+  isCallActive = false,
+  consultationMode = false,
+  onToggleConsultationMode,
 }) {
   const containerRef = useRef(null);
   const [whiteKeyWidth, setWhiteKeyWidth] = useState(48);
-  // Maps pressed key character -> pitch played at keydown time (prevents stuck notes if octave shifts)
+
   const pressedKeysRef = useRef(new Map());
 
-  // Generate 2-octave keys definition
   const allKeys = useMemo(() => generateTwoOctaveKeys(baseOctave), [baseOctave]);
 
-  // Separate into white keys and black keys for layout
   const whiteKeys = useMemo(() => allKeys.filter((k) => !k.isBlack), [allKeys]);
   const blackKeys = useMemo(() => allKeys.filter((k) => k.isBlack), [allKeys]);
 
-  // Measure actual white key width on resize
   useEffect(() => {
     const updateDimensions = () => {
       if (containerRef.current) {
@@ -72,7 +71,6 @@ export default function PianoKeyboard({
     return () => window.removeEventListener('resize', updateDimensions);
   }, [allKeys]);
 
-  // Compute black key pixel offsets based on white key width
   const blackKeyOffsets = useMemo(() => {
     const offsets = {};
     const blackWidth = 28;
@@ -96,7 +94,6 @@ export default function PianoKeyboard({
     return offsets;
   }, [blackKeys, baseOctave, whiteKeyWidth]);
 
-  // Keyboard Event Listeners
   useEffect(() => {
     const resolveKeyChar = (e) => {
       const rawKey = (e.key || '').toLowerCase();
@@ -115,7 +112,6 @@ export default function PianoKeyboard({
 
       const key = resolveKeyChar(e);
 
-      // Octave shifts: '[' and ']'
       if (key === '[') {
         setBaseOctave((prev) => Math.max(1, prev - 1));
         return;
@@ -125,7 +121,6 @@ export default function PianoKeyboard({
         return;
       }
 
-      // Ignore repeat events while holding key
       if (e.repeat || pressedKeysRef.current.has(key)) return;
 
       const keyIndex = DUAL_ROW_KEYBOARD_MAPPINGS[key];
@@ -170,9 +165,9 @@ export default function PianoKeyboard({
   return (
     <div className="w-full flex flex-col items-center select-none">
       <div className="w-fit max-w-full">
-        {/* Top Piano Control Bar */}
-        <div className="w-full flex items-center justify-start px-4 py-2 bg-slate-900 border border-b-0 border-slate-800 rounded-t-2xl gap-3 text-xs">
-          {/* Octave Controls */}
+
+        <div className="w-full flex items-center justify-between flex-wrap px-4 py-2 bg-slate-900 border border-b-0 border-slate-800 rounded-t-2xl gap-3 text-xs">
+
           <div className="flex items-center gap-2">
             <span className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] flex items-center gap-1.5">
               <Music className="w-3.5 h-3.5 text-amber-400" /> Octave:
@@ -201,22 +196,51 @@ export default function PianoKeyboard({
               </button>
             </div>
           </div>
+
+          {onToggleConsultationMode && (
+            <button
+              type="button"
+              disabled={!isCallActive}
+              onClick={(e) => {
+                onToggleConsultationMode();
+                e.currentTarget.blur();
+              }}
+              title={
+                isCallActive
+                  ? consultationMode
+                    ? 'Wyłącz Consultation Mode'
+                    : 'Włącz Consultation Mode'
+                  : 'Dostępne dopiero podczas aktywnej rozmowy nauczyciela ze studentem'
+              }
+              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-[11px] font-bold transition-all ${
+                !isCallActive
+                  ? 'bg-slate-950/60 border-slate-800 text-slate-500 opacity-50 cursor-not-allowed'
+                  : consultationMode
+                  ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-300 hover:bg-emerald-500/30 cursor-pointer shadow-sm shadow-emerald-500/20'
+                  : 'bg-slate-950 border-amber-500/40 text-amber-400 hover:bg-slate-800 cursor-pointer'
+              }`}
+            >
+              <Radio className={`w-3.5 h-3.5 ${consultationMode && isCallActive ? 'animate-pulse text-emerald-400' : ''}`} />
+              <span>Consultation Mode</span>
+              {consultationMode && isCallActive && (
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              )}
+            </button>
+          )}
         </div>
 
-        {/* Classical Acoustic Piano Casing & Felt Cushion Rail */}
         <div className="w-full piano-wood-casing p-3 sm:p-4 rounded-b-2xl border border-slate-800 shadow-2xl relative overflow-x-auto pb-5">
           <div className="w-max mx-auto">
-            {/* Authentic Red Felt Cushion Rail */}
+
             <div className="felt-strip w-full h-[9px] rounded-t-sm mb-0 relative shadow-inner">
               <div className="absolute inset-0 bg-gradient-to-r from-red-950 via-transparent to-red-950 opacity-40 pointer-events-none" />
             </div>
 
-            {/* Keybed Container */}
             <div
               ref={containerRef}
               className="relative flex bg-slate-950 p-1.5 pt-0 rounded-b-lg shadow-inner"
             >
-              {/* 15 White Keys */}
+
               {whiteKeys.map((k) => {
                 const keyGlobalIndex = allKeys.findIndex((item) => item.pitch === k.pitch);
                 const badge = getKeyShortcutBadge(keyGlobalIndex, 'dual');
@@ -236,7 +260,6 @@ export default function PianoKeyboard({
                 );
               })}
 
-              {/* 10 Black Keys (positioned absolutely) */}
               {blackKeys.map((k) => {
                 const keyGlobalIndex = allKeys.findIndex((item) => item.pitch === k.pitch);
                 const badge = getKeyShortcutBadge(keyGlobalIndex, 'dual');

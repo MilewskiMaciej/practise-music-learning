@@ -56,7 +56,10 @@ function toDateKey(dateObj) {
   const y = dateObj.getFullYear();
   const m = String(dateObj.getMonth() + 1).padStart(2, '0');
   const d = String(dateObj.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return `${y
+}-${m
+}-${d
+}`;
 }
 
 function formatReadableDate(dateKey) {
@@ -82,7 +85,6 @@ export default function HomePage({
 }) {
   const [now, setNow] = useState(() => new Date());
 
-  // Keep current time updated every 30s so past slots disable automatically in real time
   useEffect(() => {
     const clockId = setInterval(() => {
       setNow(new Date());
@@ -127,7 +129,6 @@ export default function HomePage({
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  // Cancel modal state
   const [cancelTarget, setCancelTarget] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
@@ -139,15 +140,18 @@ export default function HomePage({
     try {
       const teachersEndpoint =
         currentUser?.id && currentUser.role !== 'teacher'
-          ? `/api/teachers/?student_id=${currentUser.id}`
+          ? `/api/teachers/?student_id=${currentUser.id
+}`
           : '/api/teachers/';
       const requests = [
         fetch(apiUrl(teachersEndpoint), { cache: 'no-store' }),
         fetch(apiUrl('/api/consultations/'), { cache: 'no-store' }),
       ];
       if (currentUser?.id) {
-        requests.push(fetch(apiUrl(`/api/messages/?user_id=${currentUser.id}`), { cache: 'no-store' }));
-        requests.push(fetch(apiUrl(`/api/calls/active/?user_id=${currentUser.id}`), { cache: 'no-store' }));
+        requests.push(fetch(apiUrl(`/api/messages/?user_id=${currentUser.id
+}`), { cache: 'no-store' }));
+        requests.push(fetch(apiUrl(`/api/calls/active/?user_id=${currentUser.id
+}`), { cache: 'no-store' }));
       }
 
       const [teachersRes, bookingsRes, messagesRes, callRes] = await Promise.all(requests);
@@ -201,7 +205,7 @@ export default function HomePage({
         }
       }
     } catch {
-      // silent fallback
+
     } finally {
       if (!silent) setLoading(false);
     }
@@ -217,7 +221,6 @@ export default function HomePage({
     } catch {}
   }, []);
 
-  // Initial load + real-time synchronization (only when logged in)
   useEffect(() => {
     if (!currentUser) return;
 
@@ -262,7 +265,6 @@ export default function HomePage({
     };
   }, [currentUser, fetchTeachersAndBookings]);
 
-  // Detect unseen consultation changes (scheduled or cancelled) for the logged-in user
   const consultationsSignature = useMemo(() => {
     if (!currentUser) return '';
     return consultations
@@ -273,7 +275,12 @@ export default function HomePage({
       )
       .map(
         (b) =>
-          `${b.id}:${b.date}:${b.time_slot}:${b.is_cancelled ? '1' : '0'}:${b.cancel_reason || ''}`
+          `${b.id
+}:${b.date
+}:${b.time_slot
+}:${b.is_cancelled ? '1' : '0'
+}:${b.cancel_reason || ''
+}`
       )
       .sort()
       .join('|');
@@ -281,7 +288,8 @@ export default function HomePage({
 
   useEffect(() => {
     if (!currentUser || !hasLoadedConsultations) return;
-    const storageKey = `piano_consultations_seen_${currentUser.id}`;
+    const storageKey = `piano_consultations_seen_${currentUser.id
+}`;
     try {
       const seenSignature = localStorage.getItem(storageKey);
       if (showConsultationsView) {
@@ -296,7 +304,6 @@ export default function HomePage({
     } catch {}
   }, [currentUser, hasLoadedConsultations, showConsultationsView, consultationsSignature]);
 
-  // Detect unseen incoming messages for the logged-in user
   const receivedMessagesSignature = useMemo(() => {
     if (!currentUser) return '';
     return receivedMessages
@@ -307,7 +314,8 @@ export default function HomePage({
 
   useEffect(() => {
     if (!currentUser || !hasLoadedMessages) return;
-    const storageKey = `piano_messages_seen_${currentUser.id}`;
+    const storageKey = `piano_messages_seen_${currentUser.id
+}`;
     try {
       const seenSignature = localStorage.getItem(storageKey);
       if (seenSignature === null) {
@@ -319,11 +327,10 @@ export default function HomePage({
     } catch {}
   }, [currentUser, hasLoadedMessages, receivedMessagesSignature]);
 
-  // Build calendar cells for viewYear / viewMonth (Monday-first grid)
   const calendarDays = useMemo(() => {
     const firstDay = new Date(viewYear, viewMonth, 1);
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-    // JS getDay(): 0 = Sun, 1 = Mon ... 6 = Sat -> convert to Mon=0 .. Sun=6
+
     const startOffset = (firstDay.getDay() + 6) % 7;
 
     const cells = [];
@@ -342,7 +349,6 @@ export default function HomePage({
     return cells;
   }, [viewYear, viewMonth, today, todayKey]);
 
-  // Set of dateKeys that have at least one active booking (for dot indicator)
   const bookedDatesSet = useMemo(() => {
     const set = new Set();
     consultations.forEach((b) => {
@@ -353,7 +359,6 @@ export default function HomePage({
     return set;
   }, [consultations, selectedTeacherId]);
 
-  // Active bookings for currently selected date & teacher
   const bookingsForSelectedDay = useMemo(() => {
     const map = {};
     consultations.forEach((b) => {
@@ -364,7 +369,6 @@ export default function HomePage({
     return map;
   }, [consultations, selectedDate, selectedTeacherId]);
 
-  // User's own upcoming active bookings (as student or as teacher)
   const myConsultations = useMemo(() => {
     if (!currentUser) return [];
     return consultations.filter(
@@ -376,7 +380,6 @@ export default function HomePage({
     );
   }, [consultations, currentUser, todayKey]);
 
-  // User's cancelled consultations (so both parties can see the reason)
   const myCancelledConsultations = useMemo(() => {
     if (!currentUser) return [];
     return consultations.filter(
@@ -452,7 +455,8 @@ export default function HomePage({
       } catch {}
 
       if (!res.ok) {
-        setError(data.error || `Błąd serwera (${res.status}) podczas rezerwacji terminu.`);
+        setError(data.error || `Błąd serwera (${res.status
+}) podczas rezerwacji terminu.`);
         setSubmitting(false);
         return;
       }
@@ -479,6 +483,50 @@ export default function HomePage({
     setSuccessMsg('');
   };
 
+  const handleToggleCompleted = async (booking) => {
+    if (!currentUser || currentUser.role !== 'teacher') return;
+    const nextCompleted = !booking.is_completed;
+    setError('');
+    setConsultations((prev) =>
+      prev.map((item) =>
+        item.id === booking.id ? { ...item, is_completed: nextCompleted } : item
+      )
+    );
+    try {
+      const res = await fetch(apiUrl(`/api/consultations/${booking.id}/`), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_id: currentUser.id,
+          is_completed: nextCompleted,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data.booking) {
+          setConsultations((prev) =>
+            prev.map((item) => (item.id === data.booking.id ? data.booking : item))
+          );
+        }
+        notifyOtherTabs();
+      } else {
+        setConsultations((prev) =>
+          prev.map((item) =>
+            item.id === booking.id ? { ...item, is_completed: booking.is_completed } : item
+          )
+        );
+        setError('Nie udało się zaktualizować statusu konsultacji.');
+      }
+    } catch {
+      setConsultations((prev) =>
+        prev.map((item) =>
+          item.id === booking.id ? { ...item, is_completed: booking.is_completed } : item
+        )
+      );
+      setError('Błąd połączenia z serwerem.');
+    }
+  };
+
   const closeCancelModal = () => {
     if (cancelling) return;
     setCancelTarget(null);
@@ -492,7 +540,8 @@ export default function HomePage({
     setSuccessMsg('');
     setCancelling(true);
     try {
-      const res = await fetch(apiUrl(`/api/consultations/${cancelTarget.id}/`), {
+      const res = await fetch(apiUrl(`/api/consultations/${cancelTarget.id
+}/`), {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -530,7 +579,9 @@ export default function HomePage({
       callId: incomingCall.call_id,
       peerName: incomingCall.caller_name,
     });
-    const url = `${appPath('/call')}?${qs.toString()}`;
+    const url = `${appPath('/call')
+}?${qs.toString()
+}`;
     setIncomingCall(null);
 
     if (window.innerWidth < 768) {
@@ -545,7 +596,11 @@ export default function HomePage({
     const win = window.open(
       url,
       'practice_music_call_window',
-      `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=no`
+      `width=${width
+},height=${height
+},left=${left
+},top=${top
+},resizable=yes,scrollbars=no`
     );
     if (!win) {
       window.location.href = url;
@@ -559,7 +614,8 @@ export default function HomePage({
     const cid = incomingCall.call_id;
     setIncomingCall(null);
     try {
-      await fetch(apiUrl(`/api/calls/${cid}/end/`), {
+      await fetch(apiUrl(`/api/calls/${cid
+}/end/`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'reject' }),
@@ -609,8 +665,7 @@ export default function HomePage({
   return (
     <main className="flex-1 flex flex-col items-center justify-start p-4 sm:p-8 max-w-6xl w-full mx-auto">
       <div className="w-full max-w-4xl space-y-6">
-        
-        {/* Powitanie użytkownika (tylko na stronie głównej z 4 sekcjami) */}
+
         {!showConsultationsView && (
           <div className="px-1 pt-1 text-center">
             <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
@@ -622,7 +677,6 @@ export default function HomePage({
           </div>
         )}
 
-        {/* Baner połączenia przychodzącego (taki sam jak w sekcji Kontakt) */}
         {incomingCall && (
           <div className="w-full bg-amber-500/10 border border-amber-500/40 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl backdrop-blur-md">
             <div className="flex items-center gap-3">
@@ -650,7 +704,7 @@ export default function HomePage({
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Phone className="w-3.5 h-3.5" />
-                <span>Odbierz w nowym oknie</span>
+                <span>Odbierz</span>
               </button>
               <button
                 type="button"
@@ -664,17 +718,14 @@ export default function HomePage({
           </div>
         )}
 
-        {/* Widok 4 sekcji dla zalogowanego użytkownika (studenta i nauczyciela) */}
         {!showConsultationsView ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            
-            {/* Sekcja 1: Konsultacje */}
+
             <section
-              className={`relative bg-slate-900/90 border rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-md flex flex-col items-center justify-between text-center min-h-[220px] gap-6 transition-colors ${
-                hasConsultationChanges
+              className={`relative bg-slate-900/90 border rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-md flex flex-col items-center justify-between text-center min-h-[220px] gap-6 transition-colors ${                hasConsultationChanges
                   ? 'border-amber-500/60 hover:border-amber-400'
                   : 'border-slate-800 hover:border-amber-500/40'
-              }`}
+}`}
             >
               {hasConsultationChanges && (
                 <div
@@ -704,7 +755,6 @@ export default function HomePage({
               </button>
             </section>
 
-            {/* Sekcja 2 (obok konsultacji): Materiały */}
             <section className="bg-slate-900/90 border border-slate-800 hover:border-amber-500/40 rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-md flex flex-col items-center justify-between text-center min-h-[220px] gap-6 transition-colors">
               <div className="flex flex-col items-center gap-3">
                 <div className="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
@@ -725,7 +775,6 @@ export default function HomePage({
               </button>
             </section>
 
-            {/* Sekcja 3 (pod konsultacjami): Moduł Pianina */}
             <section className="bg-slate-900/90 border border-slate-800 hover:border-amber-500/40 rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-md flex flex-col items-center justify-between text-center min-h-[220px] gap-6 transition-colors">
               <div className="flex flex-col items-center gap-3">
                 <div className="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
@@ -746,13 +795,11 @@ export default function HomePage({
               </button>
             </section>
 
-            {/* Sekcja 4: Wiadomości / Kontakt */}
             <section
-              className={`relative bg-slate-900/90 border rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-md flex flex-col items-center justify-between text-center min-h-[220px] gap-6 transition-colors ${
-                hasNewMessages
+              className={`relative bg-slate-900/90 border rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-md flex flex-col items-center justify-between text-center min-h-[220px] gap-6 transition-colors ${                hasNewMessages
                   ? 'border-amber-500/60 hover:border-amber-400'
                   : 'border-slate-800 hover:border-amber-500/40'
-              }`}
+}`}
             >
               {hasNewMessages && (
                 <div
@@ -778,7 +825,8 @@ export default function HomePage({
                   if (currentUser) {
                     try {
                       localStorage.setItem(
-                        `piano_messages_seen_${currentUser.id}`,
+                        `piano_messages_seen_${currentUser.id
+}`,
                         receivedMessagesSignature
                       );
                     } catch {}
@@ -805,10 +853,8 @@ export default function HomePage({
               <span>Wróć do sekcji</span>
             </button>
 
-            {/* Karta Kalendarza Konsultacji */}
             <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-md space-y-6">
-          
-          {/* Nagłówek */}
+
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-800">
             <div className="flex items-center gap-3.5">
               <div className="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
@@ -824,7 +870,6 @@ export default function HomePage({
               </div>
             </div>
 
-            {/* Wybór nauczyciela (tylko dla studenta) */}
             {isStudent && (
               <div className="flex flex-col gap-1 min-w-[200px]">
                 <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -862,7 +907,6 @@ export default function HomePage({
             )}
           </div>
 
-          {/* Komunikaty */}
           {error && (
             <div className="w-full flex items-center gap-2 bg-red-500/10 border border-red-500/30 text-red-300 text-xs px-3.5 py-2.5 rounded-xl">
               <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
@@ -877,10 +921,8 @@ export default function HomePage({
             </div>
           )}
 
-          {/* Dwukolumnowy układ: Kalendarz + Godziny */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            
-            {/* Lewa kolumna: Siatka miesiąca */}
+
             <div className="lg:col-span-7 bg-slate-950/70 border border-slate-800 rounded-xl p-4 sm:p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <button
@@ -904,7 +946,6 @@ export default function HomePage({
                 </button>
               </div>
 
-              {/* Dni tygodnia */}
               <div className="grid grid-cols-7 gap-1 text-center">
                 {WEEKDAYS_PL.map((d) => (
                   <div
@@ -916,11 +957,11 @@ export default function HomePage({
                 ))}
               </div>
 
-              {/* Dni miesiąca */}
               <div className="grid grid-cols-7 gap-1.5">
                 {calendarDays.map((cell, idx) => {
                   if (!cell) {
-                    return <div key={`empty-${idx}`} className="h-10" />;
+                    return <div key={`empty-${idx
+}`} className="h-10" />;
                   }
                   const isSelected = cell.dateKey === selectedDate;
                   const hasBooking = bookedDatesSet.has(cell.dateKey);
@@ -934,22 +975,20 @@ export default function HomePage({
                         setSelectedSlot('');
                         setError('');
                       }}
-                      className={`relative h-10 rounded-xl text-xs font-semibold flex flex-col items-center justify-center transition-all cursor-pointer border ${
-                        isSelected
+                      className={`relative h-10 rounded-xl text-xs font-semibold flex flex-col items-center justify-center transition-all cursor-pointer border ${                        isSelected
                           ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold shadow-md shadow-amber-500/20'
                           : cell.isPast
                           ? 'bg-slate-950/40 text-slate-600 border-transparent hover:border-slate-800'
                           : cell.isToday
                           ? 'bg-slate-900 text-amber-400 border-amber-500/40 hover:bg-slate-800'
                           : 'bg-slate-900/70 text-slate-200 border-slate-800/80 hover:border-slate-700 hover:bg-slate-800'
-                      }`}
+}`}
                     >
                       <span>{cell.day}</span>
                       {hasBooking && (
                         <span
-                          className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
-                            isSelected ? 'bg-slate-950' : 'bg-amber-400'
-                          }`}
+                          className={`w-1.5 h-1.5 rounded-full mt-0.5 ${                            isSelected ? 'bg-slate-950' : 'bg-amber-400'
+}`}
                         />
                       )}
                     </button>
@@ -977,7 +1016,6 @@ export default function HomePage({
               </div>
             </div>
 
-            {/* Prawa kolumna: Godziny i formularz rezerwacji */}
             <div className="lg:col-span-5 bg-slate-950/70 border border-slate-800 rounded-xl p-4 sm:p-5 flex flex-col justify-between space-y-4">
               <div className="space-y-4">
                 <div>
@@ -990,7 +1028,6 @@ export default function HomePage({
                   </h3>
                 </div>
 
-                {/* Siatka godzin */}
                 <div className="grid grid-cols-3 gap-2">
                   {TIME_SLOTS.map((slot) => {
                     const existing = bookingsForSelectedDay[slot];
@@ -1007,20 +1044,21 @@ export default function HomePage({
                         onClick={() => setSelectedSlot(isSelected ? '' : slot)}
                         title={
                           isBooked
-                            ? `Zajęte (${existing.student_name})`
+                            ? `Zajęte (${existing.student_name
+})`
                             : isPastSlot || isSelectedDatePast
                             ? 'Ta godzina już minęła'
-                            : `Wybierz godzinę ${slot}`
+                            : `Wybierz godzinę ${slot
+}`
                         }
-                        className={`py-2 px-2 rounded-xl text-xs font-mono font-bold border transition-all ${
-                          isBooked
+                        className={`py-2 px-2 rounded-xl text-xs font-mono font-bold border transition-all ${                          isBooked
                             ? 'bg-slate-950 text-slate-600 border-slate-800/60 line-through cursor-not-allowed'
                             : isSelected
                             ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-md shadow-amber-500/20 cursor-pointer'
                             : isPastSlot || isSelectedDatePast || !selectedTeacherId
                             ? 'bg-slate-900/40 text-slate-600 border-slate-800/60 opacity-60 cursor-not-allowed'
                             : 'bg-slate-900 text-slate-200 border-slate-800 hover:border-amber-500/60 hover:text-amber-400 cursor-pointer'
-                        }`}
+}`}
                       >
                         {slot}
                       </button>
@@ -1028,7 +1066,6 @@ export default function HomePage({
                   })}
                 </div>
 
-                {/* Formularz rezerwacji / status logowania */}
                 {!currentUser ? (
                   <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 text-center space-y-3">
                     <p className="text-xs text-slate-400">
@@ -1076,7 +1113,8 @@ export default function HomePage({
                       {submitting
                         ? 'Rezerwowanie...'
                         : selectedSlot
-                        ? `Zarezerwuj (${selectedSlot})`
+                        ? `Zarezerwuj (${selectedSlot
+})`
                         : 'Wybierz godzinę'}
                     </button>
                   </form>
@@ -1086,7 +1124,6 @@ export default function HomePage({
 
           </div>
 
-          {/* Lista nadchodzących konsultacji zalogowanego użytkownika */}
           {currentUser && (
             <div className="pt-4 border-t border-slate-800 space-y-3">
               <div className="flex items-center justify-between">
@@ -1112,18 +1149,24 @@ export default function HomePage({
                   {myConsultations.map((b) => (
                     <div
                       key={b.id}
-                      className="bg-slate-950/80 border border-slate-800 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className={`rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border transition-colors ${
+                        b.is_completed
+                          ? 'bg-emerald-950/20 border-emerald-500/40'
+                          : 'bg-slate-950/80 border-slate-800'
+                      }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-400 font-mono text-xs font-bold shrink-0">
                           {b.date} • {b.time_slot}
                         </div>
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5 min-w-0">
+                          <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5 flex-wrap min-w-0">
                             <span className="truncate">
                               {currentUser.role === 'teacher'
-                                ? `Student: ${b.student_name}`
-                                : `Nauczyciel: ${b.teacher_name}`}
+                                ? `Student: ${b.student_name
+}`
+                                : `Nauczyciel: ${b.teacher_name
+}`}
                             </span>
                             <StatusDot
                               status={
@@ -1132,6 +1175,12 @@ export default function HomePage({
                                   : b.teacher_status
                               }
                             />
+                            {b.is_completed && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>Zakończono</span>
+                              </span>
+                            )}
                           </div>
                           {b.topic && (
                             <p className="text-[11px] text-slate-400 truncate mt-0.5">
@@ -1141,20 +1190,34 @@ export default function HomePage({
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => openCancelModal(b)}
-                        className="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-center shrink-0"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Odwołaj</span>
-                      </button>
+                      {!b.is_completed && (
+                        <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+                          {currentUser.role === 'teacher' && (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleCompleted(b)}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Odznacz</span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => openCancelModal(b)}
+                            className="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Odwołaj</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
               )}
 
-              {/* Odwołane konsultacje z powodem */}
               {myCancelledConsultations.length > 0 && (
                 <div className="pt-3 space-y-2">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -1172,12 +1235,15 @@ export default function HomePage({
                           </span>
                           <span className="text-xs font-semibold text-slate-200">
                             {currentUser.role === 'teacher'
-                              ? `Student: ${b.student_name}`
-                              : `Nauczyciel: ${b.teacher_name}`}
+                              ? `Student: ${b.student_name
+}`
+                              : `Nauczyciel: ${b.teacher_name
+}`}
                           </span>
                         </div>
                         <span className="text-[10px] font-semibold uppercase tracking-wider text-red-400">
-                          Odwołano{b.cancelled_by ? ` przez: ${b.cancelled_by}` : ''}
+                          Odwołano{b.cancelled_by ? ` przez: ${b.cancelled_by
+}` : ''}
                         </span>
                       </div>
                       <p className="text-xs text-slate-300 flex items-start gap-1.5">
@@ -1200,7 +1266,6 @@ export default function HomePage({
 
       </div>
 
-      {/* Wyskakujące okienko (Modal) odwołania konsultacji z powodem */}
       {cancelTarget && (
         <div
           className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
@@ -1218,8 +1283,10 @@ export default function HomePage({
                 <p className="text-xs text-slate-400 mt-0.5">
                   {cancelTarget.date} • {cancelTarget.time_slot} (
                   {currentUser?.role === 'teacher'
-                    ? `Student: ${cancelTarget.student_name}`
-                    : `Nauczyciel: ${cancelTarget.teacher_name}`}
+                    ? `Student: ${cancelTarget.student_name
+}`
+                    : `Nauczyciel: ${cancelTarget.teacher_name
+}`}
                   )
                 </p>
               </div>

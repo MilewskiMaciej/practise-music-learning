@@ -23,7 +23,10 @@ export default function StatusDot({ status = 'offline', size = 'sm', className =
     <span
       title={cfg.label}
       aria-label={cfg.label}
-      className={`inline-block rounded-full shrink-0 ${sizeClass} ${cfg.colorClass} ${className}`}
+      className={`inline-block rounded-full shrink-0 ${sizeClass
+} ${cfg.colorClass
+} ${className
+}`}
     />
   );
 }

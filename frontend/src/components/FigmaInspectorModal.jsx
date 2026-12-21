@@ -3,7 +3,7 @@ import { X, Copy, Check, Download, Layers, Palette, Maximize, Code } from 'lucid
 
 export default function FigmaInspectorModal({ isOpen, onClose }) {
   const [copiedTokens, setCopiedTokens] = useState(false);
-  const [activeTab, setActiveTab] = useState('tokens'); // 'tokens' | 'geometry' | 'svg'
+  const [activeTab, setActiveTab] = useState('tokens');
 
   if (!isOpen) return null;
 
@@ -44,8 +44,7 @@ export default function FigmaInspectorModal({ isOpen, onClose }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
       <div className="bg-slate-900 border border-slate-700 w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
-        
-        {/* Header */}
+
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950">
           <div className="flex items-center gap-2.5">
             <Layers className="w-5 h-5 text-amber-400" />
@@ -67,38 +66,33 @@ export default function FigmaInspectorModal({ isOpen, onClose }) {
           </button>
         </div>
 
-        {/* Tab Navigation */}
         <div className="flex border-b border-slate-800 bg-slate-900/60 px-6 gap-4 text-xs font-semibold">
           <button
             type="button"
             onClick={() => setActiveTab('tokens')}
-            className={`py-3 border-b-2 cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'tokens' ? 'border-amber-400 text-amber-400' : 'border-transparent text-slate-400 hover:text-white'
-            }`}
+            className={`py-3 border-b-2 cursor-pointer flex items-center gap-1.5 ${              activeTab === 'tokens' ? 'border-amber-400 text-amber-400' : 'border-transparent text-slate-400 hover:text-white'
+}`}
           >
             <Palette className="w-4 h-4" /> Design Tokens (JSON)
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('geometry')}
-            className={`py-3 border-b-2 cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'geometry' ? 'border-amber-400 text-amber-400' : 'border-transparent text-slate-400 hover:text-white'
-            }`}
+            className={`py-3 border-b-2 cursor-pointer flex items-center gap-1.5 ${              activeTab === 'geometry' ? 'border-amber-400 text-amber-400' : 'border-transparent text-slate-400 hover:text-white'
+}`}
           >
             <Maximize className="w-4 h-4" /> 2-Octave Physical Specs
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('svg')}
-            className={`py-3 border-b-2 cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'svg' ? 'border-amber-400 text-amber-400' : 'border-transparent text-slate-400 hover:text-white'
-            }`}
+            className={`py-3 border-b-2 cursor-pointer flex items-center gap-1.5 ${              activeTab === 'svg' ? 'border-amber-400 text-amber-400' : 'border-transparent text-slate-400 hover:text-white'
+}`}
           >
             <Code className="w-4 h-4" /> Figma Vector SVG
           </button>
         </div>
 
-        {/* Body Content */}
         <div className="p-6 overflow-y-auto space-y-4 text-xs">
           {activeTab === 'tokens' && (
             <div className="space-y-4">
@@ -127,7 +121,7 @@ export default function FigmaInspectorModal({ isOpen, onClose }) {
               <p className="text-slate-300">
                 Classical acoustic grand piano key proportions mapped to modern 8pt responsive design grid:
               </p>
-              
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="p-3 bg-slate-950 rounded-xl border border-slate-800">
                   <div className="font-bold text-amber-400 mb-2 flex items-center gap-2">
@@ -188,7 +182,6 @@ export default function FigmaInspectorModal({ isOpen, onClose }) {
           )}
         </div>
 
-        {/* Footer */}
         <div className="px-6 py-3 border-t border-slate-800 bg-slate-950 flex justify-between items-center text-xs text-slate-500">
           <span>Design Tokens Spec: v1.0.0</span>
           <button
@@ -204,4 +197,3 @@ export default function FigmaInspectorModal({ isOpen, onClose }) {
     </div>
   );
 }
-

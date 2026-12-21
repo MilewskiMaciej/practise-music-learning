@@ -19,7 +19,6 @@ export default function SynthSettings({
   const [customName, setCustomName] = useState('');
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // Fetch presets from Django backend if available
   useEffect(() => {
     fetch('/api/presets/')
       .then(res => res.ok ? res.json() : [])
@@ -35,7 +34,6 @@ export default function SynthSettings({
     setCurrentPreset(presetName);
     soundEngine.buildSynth(presetName);
 
-    // Update ADSR display to typical preset values
     if (presetName === 'Electric Rhodes') {
       setAdsr({ attack: 0.01, decay: 1.8, sustain: 0.35, release: 1.5 });
     } else if (presetName === '80s Analog Poly') {
@@ -98,7 +96,6 @@ export default function SynthSettings({
         </div>
       </div>
 
-      {/* Preset Selector Badges */}
       <div className="mb-4">
         <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-2">
           Sound Timbre Presets:
@@ -109,11 +106,10 @@ export default function SynthSettings({
               key={p.name}
               type="button"
               onClick={() => handleSelectPreset(p.name)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all border ${
-                currentPreset === p.name
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all border ${                currentPreset === p.name
                   ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.4)]'
                   : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-white'
-              }`}
+}`}
             >
               {p.name}
             </button>
@@ -121,7 +117,6 @@ export default function SynthSettings({
         </div>
       </div>
 
-      {/* ADSR Sliders with Visual Curve */}
       <div className="bg-slate-950 p-3 rounded-lg border border-slate-800 mb-3">
         <div className="flex items-center justify-between mb-2">
           <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
@@ -132,16 +127,20 @@ export default function SynthSettings({
           </span>
         </div>
 
-        {/* Visual ADSR Envelope SVG */}
         <div className="w-full h-14 bg-slate-900 rounded border border-slate-800 mb-3 overflow-hidden flex items-center justify-center p-1">
           <svg viewBox="0 0 200 50" className="w-full h-full stroke-amber-400 fill-amber-400/10">
             <polyline
               points={`
-                0,50 
-                ${Math.min(35, adsr.attack * 40)},5 
-                ${Math.min(75, 35 + adsr.decay * 25)},${50 - adsr.sustain * 45} 
-                140,${50 - adsr.sustain * 45} 
-                ${Math.min(200, 140 + adsr.release * 20)},50
+                0,50
+                ${Math.min(35, adsr.attack * 40)
+},5
+                ${Math.min(75, 35 + adsr.decay * 25)
+},${50 - adsr.sustain * 45
+}
+                140,${50 - adsr.sustain * 45
+}
+                ${Math.min(200, 140 + adsr.release * 20)
+},50
               `}
               strokeWidth="2"
             />
@@ -149,7 +148,7 @@ export default function SynthSettings({
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-          {/* Attack */}
+
           <div>
             <div className="flex justify-between text-[11px] text-slate-400 mb-1">
               <span>Attack</span>
@@ -166,7 +165,6 @@ export default function SynthSettings({
             />
           </div>
 
-          {/* Decay */}
           <div>
             <div className="flex justify-between text-[11px] text-slate-400 mb-1">
               <span>Decay</span>
@@ -183,7 +181,6 @@ export default function SynthSettings({
             />
           </div>
 
-          {/* Sustain */}
           <div>
             <div className="flex justify-between text-[11px] text-slate-400 mb-1">
               <span>Sustain</span>
@@ -200,7 +197,6 @@ export default function SynthSettings({
             />
           </div>
 
-          {/* Release */}
           <div>
             <div className="flex justify-between text-[11px] text-slate-400 mb-1">
               <span>Release</span>
@@ -219,7 +215,6 @@ export default function SynthSettings({
         </div>
       </div>
 
-      {/* Save Custom Preset to Django */}
       <form onSubmit={handleSaveCustomPreset} className="flex gap-2 text-xs">
         <input
           type="text"
@@ -239,4 +234,3 @@ export default function SynthSettings({
     </div>
   );
 }
-

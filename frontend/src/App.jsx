@@ -46,7 +46,7 @@ function getPageFromPathname(pathname) {
 }
 
 export default function App() {
-  // Theme state: 'dark' | 'light' (persisted in localStorage)
+
   const [theme, setTheme] = useState(() => {
     try {
       const saved = localStorage.getItem('piano_theme');
@@ -74,7 +74,6 @@ export default function App() {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
-  // Logged-in user state (persisted in localStorage)
   const [currentUser, setCurrentUser] = useState(() => {
     try {
       const saved = localStorage.getItem('piano_user');
@@ -85,7 +84,6 @@ export default function App() {
   });
   const lastInteractionRef = useRef(Date.now());
 
-  // Heartbeat & idle tracking for logged-in user activity status
   useEffect(() => {
     if (!currentUser?.id) {
       return;
@@ -172,7 +170,6 @@ export default function App() {
     };
   }, [currentUser?.id]);
 
-  // Active page state synchronized with URL path: '/' | '/piano' | '/materials' | '/auth'
   const [currentPage, setCurrentPage] = useState(() => {
     if (typeof window === 'undefined') return 'home';
     const requestedPage = getPageFromPathname(window.location.pathname);
@@ -202,7 +199,6 @@ export default function App() {
     }
   }, [currentUser, currentPage]);
 
-  // Ensure initial history entry carries state & handle Browser Back / Forward
   useEffect(() => {
     if (typeof window !== 'undefined' && !window.history.state?.page) {
       window.history.replaceState(
@@ -265,18 +261,186 @@ export default function App() {
     } catch {}
   };
 
-  // Piano Octave & Key States
   const [baseOctave, setBaseOctave] = useState(3);
   const [activeLocalNotes, setActiveLocalNotes] = useState(new Set());
   const [activePeerNotes, setActivePeerNotes] = useState(new Set());
+  const [activeCall, setActiveCall] = useState(null);
+  const [consultationMode, setConsultationMode] = useState(false);
+  const prevPeerNotesRef = useRef(new Set());
 
-  // NexusUI Volume
   const [volume, setVolume] = useState(0.8);
 
-  // Peer Manager instance for WebRTC
+  const clearPeerNotes = useCallback(() => {
+    prevPeerNotesRef.current.forEach((note) => {
+      soundEngine.releaseNote(note);
+    });
+    prevPeerNotesRef.current = new Set();
+    setActivePeerNotes(new Set());
+  }, []);
+
+  const applyPeerNotes = useCallback((nextNotesList) => {
+    const nextSet = new Set(Array.isArray(nextNotesList) ? nextNotesList : []);
+    const prevSet = prevPeerNotesRef.current;
+
+    nextSet.forEach((note) => {
+      if (!prevSet.has(note)) {
+        soundEngine.playNote(note);
+      }
+    });
+    prevSet.forEach((note) => {
+      if (!nextSet.has(note)) {
+        soundEngine.releaseNote(note);
+      }
+    });
+
+    prevPeerNotesRef.current = nextSet;
+    setActivePeerNotes(nextSet);
+  }, []);
+
+  useEffect(() => {
+    if (currentPage !== 'piano' || !currentUser?.id) {
+      setActiveCall(null);
+      setConsultationMode(false);
+      clearPeerNotes();
+      return;
+    }
+
+    let cancelled = false;
+    const pollActiveCall = async () => {
+      try {
+        const res = await fetch(
+          apiUrl(`/api/calls/active/?user_id=${currentUser.id}`),
+          { cache: 'no-store' }
+        );
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (cancelled) return;
+        const remoteCall = data.call;
+        if (remoteCall && remoteCall.status === 'active') {
+          setActiveCall(remoteCall);
+        } else {
+          setActiveCall(null);
+          setConsultationMode(false);
+          clearPeerNotes();
+        }
+      } catch {}
+    };
+
+    pollActiveCall();
+    const id = setInterval(pollActiveCall, 1500);
+    window.addEventListener('focus', pollActiveCall);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+      window.removeEventListener('focus', pollActiveCall);
+    };
+  }, [currentPage, currentUser?.id, clearPeerNotes]);
+
+  useEffect(() => {
+    if (
+      currentPage !== 'piano' ||
+      !currentUser?.id ||
+      !activeCall ||
+      activeCall.status !== 'active'
+    ) {
+      return;
+    }
+
+    const myRole = currentUser.role === 'teacher' ? 'teacher' : 'student';
+    const notes = Array.from(activeLocalNotes);
+    fetch(apiUrl(`/api/calls/${activeCall.call_id}/piano/`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: myRole, notes, base_octave: baseOctave }),
+    }).catch(() => {});
+
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel('piano_consultation');
+        ch.postMessage({ callId: activeCall.call_id, senderRole: myRole, notes, baseOctave });
+        ch.close();
+      }
+    } catch {}
+  }, [currentPage, currentUser?.id, currentUser?.role, activeCall, activeLocalNotes, baseOctave]);
+
+  useEffect(() => {
+    if (
+      currentPage !== 'piano' ||
+      !currentUser?.id ||
+      !activeCall ||
+      activeCall.status !== 'active' ||
+      !consultationMode
+    ) {
+      clearPeerNotes();
+      return;
+    }
+
+    let cancelled = false;
+    let inFlight = false;
+    const callId = activeCall.call_id;
+    const myRole = currentUser.role === 'teacher' ? 'teacher' : 'student';
+
+    const pollPeerKeys = async () => {
+      if (inFlight || cancelled) return;
+      inFlight = true;
+      try {
+        const res = await fetch(apiUrl(`/api/calls/${callId}/piano/?role=${myRole}`), {
+          cache: 'no-store',
+        });
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (cancelled) return;
+        if (data.status !== 'active') {
+          clearPeerNotes();
+          setConsultationMode(false);
+          setActiveCall(null);
+          return;
+        }
+        const incomingNotes = Array.isArray(data.peer_notes) ? data.peer_notes : [];
+        applyPeerNotes(incomingNotes);
+        if (
+          incomingNotes.length > 0 &&
+          typeof data.peer_base_octave === 'number' &&
+          data.peer_base_octave >= 1 &&
+          data.peer_base_octave <= 6
+        ) {
+          setBaseOctave(data.peer_base_octave);
+        }
+      } catch {}
+      finally {
+        inFlight = false;
+      }
+    };
+
+    pollPeerKeys();
+    const id = setInterval(pollPeerKeys, 150);
+
+    let ch = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        ch = new BroadcastChannel('piano_consultation');
+        ch.onmessage = (ev) => {
+          if (ev.data && ev.data.callId === callId && ev.data.senderRole !== myRole) {
+            const incomingNotes = Array.isArray(ev.data.notes) ? ev.data.notes : [];
+            applyPeerNotes(incomingNotes);
+            if (incomingNotes.length > 0 && typeof ev.data.baseOctave === 'number') {
+              setBaseOctave(ev.data.baseOctave);
+            }
+          }
+        };
+      }
+    } catch {}
+
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+      if (ch) ch.close();
+      clearPeerNotes();
+    };
+  }, [currentPage, currentUser?.id, currentUser?.role, activeCall, consultationMode, applyPeerNotes, clearPeerNotes]);
+
   const peerManagerRef = useRef(null);
 
-  // WebRTC initialization (seamless background synchronization)
   useEffect(() => {
     const pm = new PeerManager({
       onPeerNoteDown: (note) => {
@@ -297,7 +461,6 @@ export default function App() {
     return () => pm.cleanup();
   }, []);
 
-  // Play note handler
   const handleNoteDown = useCallback((pitch) => {
     soundEngine.playNote(pitch);
     setActiveLocalNotes(prev => new Set(prev).add(pitch));
@@ -307,7 +470,6 @@ export default function App() {
     }
   }, []);
 
-  // Release note handler
   const handleNoteUp = useCallback((pitch) => {
     soundEngine.releaseNote(pitch);
     setActiveLocalNotes(prev => {
@@ -321,20 +483,17 @@ export default function App() {
     }
   }, []);
 
-  // Dedicated standalone window for Audio/Video consultations
   if (currentPage === 'call' && currentUser) {
     return <CallWindow currentUser={currentUser} />;
   }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between font-sans selection:bg-amber-500 selection:text-black">
-      
-      {/* Clean Top Navigation Bar */}
+
       <header className="border-b border-slate-800 bg-slate-900/95 backdrop-blur-md px-4 sm:px-8 py-3 sticky top-0 z-30 shadow-md">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
-          
-          {/* Logo & Title */}
-          <div 
+
+          <div
             onClick={() => navigateTo('home')}
             className="flex items-center gap-3 cursor-pointer select-none"
           >
@@ -348,16 +507,14 @@ export default function App() {
             </div>
           </div>
 
-          {/* Navigation Links */}
           <nav className="flex items-center bg-slate-950/80 p-1 rounded-xl border border-slate-800 gap-1">
             <button
               type="button"
               onClick={() => navigateTo('home')}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                currentPage === 'home'
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${                currentPage === 'home'
                   ? 'bg-slate-800 text-amber-400 shadow-sm border border-slate-700/60'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
-              }`}
+}`}
             >
               <Home className="w-3.5 h-3.5" />
               <span>Strona główna</span>
@@ -366,11 +523,10 @@ export default function App() {
             <button
               type="button"
               onClick={() => navigateTo('auth')}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                currentPage === 'auth'
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${                currentPage === 'auth'
                   ? 'bg-slate-800 text-amber-400 shadow-sm border border-slate-700/60'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
-              }`}
+}`}
             >
               {currentUser ? (
                 <>
@@ -400,7 +556,6 @@ export default function App() {
             </button>
           </nav>
 
-          {/* NexusUI Audio Controls (only on Piano view for logged-in users) */}
           {currentPage === 'piano' && currentUser && (
             <div className="flex items-center gap-3">
               <NexusControls
@@ -413,7 +568,6 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content Area */}
       {(currentPage === 'home' || (currentPage === 'consultations' && currentUser)) && (
         <HomePage
           currentUser={currentUser}
@@ -453,7 +607,7 @@ export default function App() {
 
       {currentPage === 'piano' && currentUser && (
         <main className="flex-1 flex flex-col items-center justify-start px-4 sm:px-8 pt-4 pb-10 max-w-6xl w-full mx-auto space-y-6">
-          
+
           <div className="w-full max-w-4xl">
             <button
               type="button"
@@ -465,10 +619,8 @@ export default function App() {
             </button>
           </div>
 
-          {/* Okno z nutami z sekcji Materiały (kategoria: Nuty) */}
           <SheetMusicStand />
 
-          {/* The Piano Keybed */}
           <div className="w-full pt-2">
             <PianoKeyboard
               baseOctave={baseOctave}
@@ -477,17 +629,22 @@ export default function App() {
               activePeerNotes={activePeerNotes}
               onNoteDown={handleNoteDown}
               onNoteUp={handleNoteUp}
+              isCallActive={Boolean(activeCall && activeCall.status === 'active')}
+              consultationMode={consultationMode}
+              onToggleConsultationMode={() => {
+                soundEngine.init().catch(() => {});
+                setConsultationMode((prev) => !prev);
+              }}
             />
           </div>
 
-          {/* Quick Keyboard Reference Card Below Piano */}
           <div className="w-full max-w-4xl space-y-1.5">
             <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1">
               Guide
             </div>
             <div className="w-full bg-slate-900/60 border border-slate-800 rounded-xl p-4 text-xs backdrop-blur-sm">
               <div className="flex flex-wrap items-center justify-between gap-4 text-slate-400">
-                
+
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-slate-200">Lower Octave:</span>
                   <span className="font-mono text-amber-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">

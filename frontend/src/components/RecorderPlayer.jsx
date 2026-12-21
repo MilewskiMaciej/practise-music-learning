@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Circle, Square, Play, Save, Download, Trash2, 
-  Clock, Music, Bell, RefreshCw, CheckCircle2 
+import {
+  Circle, Square, Play, Save, Download, Trash2,
+  Clock, Music, Bell, RefreshCw, CheckCircle2
 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 
@@ -27,7 +27,6 @@ export default function RecorderPlayer({
   const recordTimerRef = useRef(null);
   const playbackTimersRef = useRef([]);
 
-  // Fetch saved recordings from Django backend
   const fetchSavedRecordings = async () => {
     setLoadingSongs(true);
     try {
@@ -47,7 +46,6 @@ export default function RecorderPlayer({
     fetchSavedRecordings();
   }, []);
 
-  // Timer while recording
   useEffect(() => {
     if (isRecording) {
       const startTime = Date.now();
@@ -89,7 +87,6 @@ export default function RecorderPlayer({
     }
   };
 
-  // Playback of recorded note sequence
   const startPlayback = (notesToPlay = recordedEvents) => {
     if (!notesToPlay || notesToPlay.length === 0) return;
     stopPlayback();
@@ -104,20 +101,17 @@ export default function RecorderPlayer({
       const noteEndTime = delay + duration;
       if (noteEndTime > maxEndTime) maxEndTime = noteEndTime;
 
-      // Schedule note down
       const noteOnTimer = setTimeout(() => {
         onPlayNote(event.note, event.velocity || 0.85);
       }, delay);
       playbackTimersRef.current.push(noteOnTimer);
 
-      // Schedule note up
       const noteOffTimer = setTimeout(() => {
         onReleaseNote(event.note);
       }, delay + duration);
       playbackTimersRef.current.push(noteOffTimer);
     });
 
-    // Schedule stop playback
     const finishTimer = setTimeout(() => {
       setIsPlaying(false);
     }, maxEndTime + 200);
@@ -130,7 +124,6 @@ export default function RecorderPlayer({
     setIsPlaying(false);
   };
 
-  // Save recording to PostgreSQL / Django
   const handleSaveRecording = async (e) => {
     e.preventDefault();
     if (!recordedEvents || recordedEvents.length === 0) return;
@@ -164,7 +157,8 @@ export default function RecorderPlayer({
 
   const handleDeleteSong = async (id) => {
     try {
-      await fetch(`/api/recordings/${id}/`, { method: 'DELETE' });
+      await fetch(`/api/recordings/${id
+}/`, { method: 'DELETE' });
       setSavedSongs(prev => prev.filter(s => s.id !== id));
     } catch (e) {}
   };
@@ -174,7 +168,8 @@ export default function RecorderPlayer({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${song.title.replace(/\s+/g, '_')}.melody.json`;
+    a.download = `${song.title.replace(/\s+/g, '_')
+}.melody.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -189,14 +184,12 @@ export default function RecorderPlayer({
           </h3>
         </div>
 
-        {/* Metronome Pill */}
         <div className="flex items-center gap-2 bg-slate-950 px-2 py-1 rounded-md border border-slate-800 text-xs">
           <button
             type="button"
             onClick={toggleMetronome}
-            className={`flex items-center gap-1 font-bold px-2 py-0.5 rounded cursor-pointer transition-colors ${
-              metronomeActive ? 'bg-amber-500 text-black' : 'text-slate-400 hover:text-white'
-            }`}
+            className={`flex items-center gap-1 font-bold px-2 py-0.5 rounded cursor-pointer transition-colors ${              metronomeActive ? 'bg-amber-500 text-black' : 'text-slate-400 hover:text-white'
+}`}
           >
             <Bell className="w-3 h-3" />
             <span>METRO</span>
@@ -213,17 +206,15 @@ export default function RecorderPlayer({
         </div>
       </div>
 
-      {/* Recording Control Panel */}
       <div className="bg-slate-950 p-3 rounded-lg border border-slate-800 mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={toggleRecording}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-md font-bold text-xs cursor-pointer shadow transition-all ${
-              isRecording
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-md font-bold text-xs cursor-pointer shadow transition-all ${              isRecording
                 ? 'bg-red-600 text-white animate-pulse'
                 : 'bg-red-950/60 text-red-300 border border-red-800 hover:bg-red-900'
-            }`}
+}`}
           >
             {isRecording ? <Square className="w-3.5 h-3.5 fill-current" /> : <Circle className="w-3.5 h-3.5 fill-current text-red-500" />}
             <span>{isRecording ? 'Stop Recording' : 'Record'}</span>
@@ -233,18 +224,16 @@ export default function RecorderPlayer({
             type="button"
             onClick={() => isPlaying ? stopPlayback() : startPlayback()}
             disabled={isRecording || recordedEvents.length === 0}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-bold text-xs cursor-pointer transition-all disabled:opacity-40 ${
-              isPlaying
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-bold text-xs cursor-pointer transition-all disabled:opacity-40 ${              isPlaying
                 ? 'bg-amber-500 text-black'
                 : 'bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700'
-            }`}
+}`}
           >
             {isPlaying ? <Square className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
             <span>{isPlaying ? 'Stop' : 'Play Take'}</span>
           </button>
         </div>
 
-        {/* Counter Info */}
         <div className="flex items-center gap-4 text-xs font-mono text-slate-400">
           <div className="flex items-center gap-1">
             <Clock className="w-3.5 h-3.5 text-amber-400" />
@@ -257,7 +246,6 @@ export default function RecorderPlayer({
         </div>
       </div>
 
-      {/* Save to PostgreSQL Form */}
       {recordedEvents.length > 0 && !isRecording && (
         <form onSubmit={handleSaveRecording} className="mb-4 p-3 bg-slate-950/60 rounded-lg border border-slate-800 flex flex-wrap gap-2 items-center text-xs">
           <input
@@ -291,7 +279,6 @@ export default function RecorderPlayer({
         </div>
       )}
 
-      {/* Stored Pieces List */}
       <div>
         <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
           <span className="font-semibold uppercase tracking-wider">Saved Database Performances:</span>
@@ -300,7 +287,8 @@ export default function RecorderPlayer({
             onClick={fetchSavedRecordings}
             className="hover:text-amber-400 flex items-center gap-1 cursor-pointer"
           >
-            <RefreshCw className={`w-3 h-3 ${loadingSongs ? 'animate-spin' : ''}`} /> Refresh
+            <RefreshCw className={`w-3 h-3 ${loadingSongs ? 'animate-spin' : ''
+}`} /> Refresh
           </button>
         </div>
 
@@ -354,4 +342,3 @@ export default function RecorderPlayer({
     </div>
   );
 }
-

@@ -34,14 +34,11 @@ class PianoSoundEngine {
         await Tone.start();
       }
 
-      // Live analyser connected to destination (post-gain so volume affects both sound and oscilloscope)
       this.analyser = new Tone.Analyser('waveform', 512).toDestination();
 
-      // Master gain (0.0 = complete silence, 1.0 = full volume)
       const initialGain = this._volumeToGain(this.currentVolume);
       this.gainNode = new Tone.Gain(initialGain).connect(this.analyser);
 
-      // Warm, realistic acoustic piano synthesis
       this.synth = new Tone.PolySynth(Tone.Synth, {
         oscillator: {
           type: 'triangle8',
@@ -54,14 +51,12 @@ class PianoSoundEngine {
         },
       });
 
-      // Gentle acoustic lowpass filter
       const acousticFilter = new Tone.Filter({
         frequency: 4500,
         type: 'lowpass',
         rolloff: -12,
       });
 
-      // Chain: synth -> filter -> gainNode -> analyser -> speakers
       this.synth.chain(acousticFilter, this.gainNode);
       this.isReady = true;
     })();
