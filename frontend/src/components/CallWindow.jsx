@@ -23,20 +23,33 @@ async function getRtcConfig() {
   ];
 
   // Optional free Metered.ca TURN API (50GB/month free):
-  // Set VITE_METERED_DOMAIN (e.g. myapp.metered.live) & VITE_METERED_API_KEY on Render
+  // Set VITE_METERED_DOMAIN (e.g. myapp.metered.live) & VITE_METERED_API_KEY on Render (Frontend Static Site)
   const meteredDomain = (import.meta.env.VITE_METERED_DOMAIN || '').trim();
   const meteredKey = (import.meta.env.VITE_METERED_API_KEY || '').trim();
   if (meteredDomain && meteredKey) {
     try {
-      const host = meteredDomain.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+      let host = meteredDomain.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+      if (!host.includes('.')) {
+        host = `${host}.metered.live`;
+      }
       const res = await fetch(`https://${host}/api/v1/turn/credentials?apiKey=${encodeURIComponent(meteredKey)}`);
       if (res.ok) {
         const dynamicServers = await res.json();
         if (Array.isArray(dynamicServers) && dynamicServers.length > 0) {
-          return { iceServers: [...dynamicServers, ...iceServers], iceCandidatePoolSize: 10 };
+          console.info('[WebRTC] Załadowano serwery TURN z Metered:', dynamicServers.length);
+          return {
+            rtcConfig: { iceServers: [...dynamicServers, ...iceServers], iceCandidatePoolSize: 10 },
+            hasTurn: true,
+          };
         }
+      } else {
+        console.warn('[WebRTC] Błąd pobierania kluczy TURN z Metered:', res.status);
       }
-    } catch {}
+    } catch (err) {
+      console.warn('[WebRTC] Wyjątek podczas pobierania kluczy TURN:', err);
+    }
+  } else {
+    console.warn('[WebRTC] Brak zmiennych VITE_METERED_DOMAIN / VITE_METERED_API_KEY — używam tylko STUN.');
   }
 
   // Optional manual TURN server credentials
@@ -46,11 +59,15 @@ async function getRtcConfig() {
       username: import.meta.env.VITE_TURN_USER || '',
       credential: import.meta.env.VITE_TURN_PASS || '',
     });
+    return {
+      rtcConfig: { iceServers, iceCandidatePoolSize: 10 },
+      hasTurn: true,
+    };
   }
 
   return {
-    iceServers,
-    iceCandidatePoolSize: 10,
+    rtcConfig: { iceServers, iceCandidatePoolSize: 10 },
+    hasTurn: false,
   };
 }
 
@@ -127,6 +144,7 @@ export default function CallWindow({ currentUser }) {
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [iceStatus, setIceStatus] = useState('new');
+  const [hasTurn, setHasTurn] = useState(null);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [error, setError] = useState('');
   const [endReason, setEndReason] = useState('');
@@ -300,7 +318,8 @@ export default function CallWindow({ currentUser }) {
           tryPlayElement(localVideoRef.current, false);
         }
 
-        const rtcConfig = await getRtcConfig();
+        const { rtcConfig, hasTurn: turnReady } = await getRtcConfig();
+        setHasTurn(turnReady);
         const pc = new RTCPeerConnection(rtcConfig);
         pcRef.current = pc;
 
@@ -373,7 +392,7 @@ export default function CallWindow({ currentUser }) {
             sdp: enhanceOpusSdp(offer.sdp, 128000),
           };
           await pc.setLocalDescription(enhancedOffer);
-          await waitForIceGathering(pc, 1500);
+          await waitForIceGathering(pc, 2500);
 
           const res = await fetch(apiUrl('/api/calls/start/'), {
             method: 'POST',
@@ -443,7 +462,7 @@ export default function CallWindow({ currentUser }) {
             sdp: enhanceOpusSdp(answer.sdp, 128000),
           };
           await pc.setLocalDescription(enhancedAnswer);
-          await waitForIceGathering(pc, 1500);
+          await waitForIceGathering(pc, 2500);
 
           const ansRes = await fetch(apiUrl(`/api/calls/${session.call_id}/answer/`), {
             method: 'POST',
@@ -706,7 +725,7 @@ export default function CallWindow({ currentUser }) {
                   ? 'bg-red-400'
                   : 'bg-amber-400'
               }`}
-              title={`WebRTC ICE: ${iceStatus}`}
+              title={`WebRTC ICE: ${iceStatus} | TURN: ${hasTurn === true ? 'aktywny' : hasTurn === false ? 'brak' : 'sprawdzanie'}`}
             />
           )}
           <span className="text-xs font-mono font-bold text-amber-400">
@@ -715,7 +734,9 @@ export default function CallWindow({ currentUser }) {
                   iceStatus === 'connected' || iceStatus === 'completed'
                     ? ' • Połączono'
                     : iceStatus === 'failed'
-                    ? ' • Brak P2P'
+                    ? hasTurn === false
+                      ? ' • Brak P2P (brak TURN)'
+                      : ' • Brak P2P'
                     : ' • Łączenie...'
                 }`
               : status === 'ringing'
