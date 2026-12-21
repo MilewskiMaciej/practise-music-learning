@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiUrl, appPath } from '../api';
+import StatusDot from './StatusDot';
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -1118,10 +1119,19 @@ export default function HomePage({
                           {b.date} • {b.time_slot}
                         </div>
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-100 truncate">
-                            {currentUser.role === 'teacher'
-                              ? `Student: ${b.student_name}`
-                              : `Nauczyciel: ${b.teacher_name}`}
+                          <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5 min-w-0">
+                            <span className="truncate">
+                              {currentUser.role === 'teacher'
+                                ? `Student: ${b.student_name}`
+                                : `Nauczyciel: ${b.teacher_name}`}
+                            </span>
+                            <StatusDot
+                              status={
+                                currentUser.role === 'teacher'
+                                  ? b.student_status
+                                  : b.teacher_status
+                              }
+                            />
                           </div>
                           {b.topic && (
                             <p className="text-[11px] text-slate-400 truncate mt-0.5">

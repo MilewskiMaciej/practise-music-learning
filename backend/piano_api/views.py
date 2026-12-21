@@ -23,6 +23,33 @@ from rest_framework.response import Response
 from .models import UserProfile, StudyMaterial, ConsultationBooking, DirectMessage, CallSession
 
 
+ONLINE_HEARTBEAT_TTL_SECONDS = 45
+IDLE_ACTIVITY_TTL_SECONDS = 90
+
+
+def get_activity_status(profile):
+    if not profile or not profile.is_logged_in or not profile.last_seen:
+        return 'offline'
+    now = timezone.now()
+    if (now - profile.last_seen).total_seconds() > ONLINE_HEARTBEAT_TTL_SECONDS:
+        return 'offline'
+    if profile.is_idle:
+        return 'away'
+    if profile.last_activity and (now - profile.last_activity).total_seconds() > IDLE_ACTIVITY_TTL_SECONDS:
+        return 'away'
+    return 'online'
+
+
+def get_user_activity_status(user):
+    if not user:
+        return 'offline'
+    try:
+        profile = user.profile
+    except UserProfile.DoesNotExist:
+        profile = None
+    return get_activity_status(profile)
+
+
 class RegisterView(APIView):
     authentication_classes = []
 
@@ -97,7 +124,15 @@ class RegisterView(APIView):
                 {'error': 'Użytkownik o takiej nazwie już istnieje.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        UserProfile.objects.create(user=user, role=role)
+        now = timezone.now()
+        UserProfile.objects.create(
+            user=user,
+            role=role,
+            is_logged_in=True,
+            is_idle=False,
+            last_seen=now,
+            last_activity=now,
+        )
 
         return Response(
             {
@@ -175,8 +210,14 @@ class LoginView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        profile = UserProfile.objects.filter(user=user).first()
-        role = profile.role if profile else 'student'
+        profile, _ = UserProfile.objects.get_or_create(user=user, defaults={'role': 'student'})
+        role = profile.role
+        now = timezone.now()
+        profile.is_logged_in = True
+        profile.is_idle = False
+        profile.last_seen = now
+        profile.last_activity = now
+        profile.save(update_fields=['is_logged_in', 'is_idle', 'last_seen', 'last_activity'])
 
         return Response(
             {
@@ -193,6 +234,58 @@ class LoginView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class LogoutView(APIView):
+    authentication_classes = []
+
+    def post(self, request):
+        user_id = request.data.get('user_id')
+        if user_id:
+            UserProfile.objects.filter(user_id=user_id).update(
+                is_logged_in=False,
+                is_idle=False,
+            )
+        return Response({'message': 'Wylogowano.'}, status=status.HTTP_200_OK)
+
+
+class HeartbeatView(APIView):
+    authentication_classes = []
+
+    def post(self, request):
+        data = request.data
+        if not isinstance(data, dict):
+            try:
+                data = json.loads(request.body.decode('utf-8'))
+            except Exception:
+                data = {}
+
+        user_id = data.get('user_id')
+        if not user_id:
+            return Response({'activity_status': 'offline'}, status=status.HTTP_200_OK)
+
+        profile = UserProfile.objects.filter(user_id=user_id).first()
+        if not profile:
+            return Response({'activity_status': 'offline'}, status=status.HTTP_200_OK)
+
+        is_leaving = bool(data.get('is_leaving', False))
+        if is_leaving:
+            profile.is_logged_in = False
+            profile.is_idle = False
+            profile.save(update_fields=['is_logged_in', 'is_idle'])
+            return Response({'activity_status': 'offline'}, status=status.HTTP_200_OK)
+
+        is_active = bool(data.get('is_active', True))
+        now = timezone.now()
+        profile.is_logged_in = True
+        profile.last_seen = now
+        profile.is_idle = not is_active
+        update_fields = ['is_logged_in', 'last_seen', 'is_idle']
+        if is_active:
+            profile.last_activity = now
+            update_fields.append('last_activity')
+        profile.save(update_fields=update_fields)
+        return Response({'activity_status': get_activity_status(profile)}, status=status.HTTP_200_OK)
 
 
 class DeleteAccountView(APIView):
@@ -242,6 +335,7 @@ def serialize_material(material):
             file_size = material.file.size
         except Exception:
             file_size = 0
+    uploader_full_name = f"{material.uploaded_by.first_name} {material.uploaded_by.last_name}".strip()
     return {
         'id': material.id,
         'title': material.title,
@@ -249,7 +343,8 @@ def serialize_material(material):
         'description': material.description,
         'filename': filename,
         'file_size': file_size,
-        'uploaded_by': material.uploaded_by.username,
+        'uploaded_by': uploader_full_name or material.uploaded_by.username,
+        'uploaded_by_username': material.uploaded_by.username,
         'uploaded_by_id': material.uploaded_by.id,
         'created_at': material.created_at.isoformat(),
         'view_url': f'/api/materials/{material.id}/view/',
@@ -412,8 +507,10 @@ def serialize_consultation(booking):
         'id': booking.id,
         'teacher_id': booking.teacher.id,
         'teacher_name': booking.teacher.username,
+        'teacher_status': get_user_activity_status(booking.teacher),
         'student_id': booking.student.id,
         'student_name': booking.student.username,
+        'student_status': get_user_activity_status(booking.student),
         'date': booking.date.isoformat() if hasattr(booking.date, 'isoformat') else str(booking.date),
         'time_slot': booking.time_slot,
         'topic': booking.topic,
@@ -424,8 +521,9 @@ def serialize_consultation(booking):
     }
 
 
-def _serialize_person(user):
+def _serialize_person(user, profile=None):
     full_name = f"{user.first_name} {user.last_name}".strip()
+    activity_status = get_activity_status(profile) if profile is not None else get_user_activity_status(user)
     return {
         'id': user.id,
         'username': user.username,
@@ -433,6 +531,7 @@ def _serialize_person(user):
         'last_name': user.last_name,
         'display_name': full_name or user.username,
         'email': user.email,
+        'activity_status': activity_status,
     }
 
 
@@ -461,7 +560,7 @@ class TeacherListView(APIView):
             is_assigned = assigned_student is not None
             is_assigned_to_me = bool(student_id and assigned_student and assigned_student.id == student_id)
             teachers.append({
-                **_serialize_person(p.user),
+                **_serialize_person(p.user, profile=p),
                 'is_assigned': is_assigned,
                 'is_assigned_to_me': is_assigned_to_me,
                 'is_taken_by_other': is_assigned and not is_assigned_to_me,
@@ -593,7 +692,9 @@ class ConsultationListCreateView(APIView):
         teacher_id = (request.query_params.get('teacher_id') or '').strip()
         month_str = (request.query_params.get('month') or '').strip()
 
-        qs = ConsultationBooking.objects.select_related('teacher', 'student').all()
+        qs = ConsultationBooking.objects.select_related(
+            'teacher', 'teacher__profile', 'student', 'student__profile'
+        ).all()
         if date_str:
             qs = qs.filter(date=date_str)
         if teacher_id:
@@ -751,8 +852,10 @@ def serialize_message(msg):
         'id': msg.id,
         'sender_id': msg.sender.id,
         'sender_name': msg.sender.username,
+        'sender_status': get_user_activity_status(msg.sender),
         'recipient_id': msg.recipient.id,
         'recipient_name': msg.recipient.username,
+        'recipient_status': get_user_activity_status(msg.recipient),
         'content': msg.content,
         'created_at': msg.created_at.isoformat() if hasattr(msg.created_at, 'isoformat') else str(msg.created_at),
     }
@@ -768,7 +871,9 @@ class DirectMessageListCreateView(APIView):
         if not user_id:
             return Response([], status=status.HTTP_200_OK)
 
-        qs = DirectMessage.objects.select_related('sender', 'recipient').filter(
+        qs = DirectMessage.objects.select_related(
+            'sender', 'sender__profile', 'recipient', 'recipient__profile'
+        ).filter(
             Q(sender_id=user_id) | Q(recipient_id=user_id)
         )
         if peer_id:

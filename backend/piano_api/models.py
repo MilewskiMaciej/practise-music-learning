@@ -17,6 +17,10 @@ class UserProfile(models.Model):
         blank=True,
         related_name='assigned_student_profile',
     )
+    is_logged_in = models.BooleanField(default=False)
+    is_idle = models.BooleanField(default=False)
+    last_seen = models.DateTimeField(null=True, blank=True)
+    last_activity = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f"{self.user.username} ({self.role})"

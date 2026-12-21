@@ -10,7 +10,7 @@ import SheetMusicStand from './components/SheetMusicStand';
 
 import { soundEngine } from './audio/soundEngine';
 import { PeerManager } from './webrtc/peerManager';
-import { BASE_PATH, appPath } from './api';
+import { BASE_PATH, appPath, apiUrl } from './api';
 
 import { Piano, Home, LogIn, User, FileText, ArrowLeft, MessageSquare, Sun, Moon } from 'lucide-react';
 
@@ -83,6 +83,94 @@ export default function App() {
       return null;
     }
   });
+  const lastInteractionRef = useRef(Date.now());
+
+  // Heartbeat & idle tracking for logged-in user activity status
+  useEffect(() => {
+    if (!currentUser?.id) {
+      return;
+    }
+
+    const IDLE_THRESHOLD_MS = 60 * 1000;
+    lastInteractionRef.current = Date.now();
+    let lastSentActive = null;
+
+    const sendHeartbeat = (isActive, { leaving = false } = {}) => {
+      const payload = JSON.stringify({
+        user_id: currentUser.id,
+        is_active: isActive,
+        is_leaving: leaving,
+      });
+      if (leaving && typeof navigator !== 'undefined' && navigator.sendBeacon) {
+        try {
+          const blob = new Blob([payload], { type: 'application/json' });
+          navigator.sendBeacon(apiUrl('/api/auth/heartbeat/'), blob);
+          return;
+        } catch {}
+      }
+      fetch(apiUrl('/api/auth/heartbeat/'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        keepalive: leaving,
+      }).catch(() => {});
+    };
+
+    const evaluateAndSync = (forceSend = false) => {
+      const isVisible = typeof document === 'undefined' || document.visibilityState === 'visible';
+      const isActive = isVisible && Date.now() - lastInteractionRef.current < IDLE_THRESHOLD_MS;
+      if (forceSend || lastSentActive !== isActive) {
+        lastSentActive = isActive;
+        sendHeartbeat(isActive);
+      }
+    };
+
+    const handleInteraction = () => {
+      const wasIdle = Date.now() - lastInteractionRef.current >= IDLE_THRESHOLD_MS;
+      lastInteractionRef.current = Date.now();
+      if (wasIdle || lastSentActive === false) {
+        evaluateAndSync(true);
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        lastInteractionRef.current = Date.now();
+      }
+      evaluateAndSync(true);
+    };
+
+    const handlePageHide = () => {
+      sendHeartbeat(false, { leaving: true });
+    };
+
+    evaluateAndSync(true);
+
+    const heartbeatTimer = setInterval(() => evaluateAndSync(true), 15000);
+    const idleCheckTimer = setInterval(() => evaluateAndSync(false), 5000);
+
+    window.addEventListener('mousemove', handleInteraction, { passive: true });
+    window.addEventListener('mousedown', handleInteraction, { passive: true });
+    window.addEventListener('keydown', handleInteraction, { passive: true });
+    window.addEventListener('touchstart', handleInteraction, { passive: true });
+    window.addEventListener('scroll', handleInteraction, { passive: true });
+    window.addEventListener('focus', handleVisibility);
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', handlePageHide);
+
+    return () => {
+      clearInterval(heartbeatTimer);
+      clearInterval(idleCheckTimer);
+      window.removeEventListener('mousemove', handleInteraction);
+      window.removeEventListener('mousedown', handleInteraction);
+      window.removeEventListener('keydown', handleInteraction);
+      window.removeEventListener('touchstart', handleInteraction);
+      window.removeEventListener('scroll', handleInteraction);
+      window.removeEventListener('focus', handleVisibility);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, [currentUser?.id]);
 
   // Active page state synchronized with URL path: '/' | '/piano' | '/materials' | '/auth'
   const [currentPage, setCurrentPage] = useState(() => {
@@ -158,6 +246,13 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    if (currentUser?.id) {
+      fetch(apiUrl('/api/auth/logout/'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: currentUser.id }),
+      }).catch(() => {});
+    }
     setCurrentUser(null);
     if (PROTECTED_PAGES.has(currentPage)) {
       setCurrentPage('home');

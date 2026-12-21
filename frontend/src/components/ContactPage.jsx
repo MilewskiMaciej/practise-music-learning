@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { apiUrl, appPath } from '../api';
+import StatusDot from './StatusDot';
 import {
   Mail,
   Send,
@@ -192,6 +193,7 @@ export default function ContactPage({ currentUser, onBackToHome }) {
           rawUsername: assignedTeacher.username,
           email: assignedTeacher.email || '',
           roleLabel: 'Nauczyciel',
+          activityStatus: assignedTeacher.activity_status || 'offline',
         },
       ];
     }
@@ -204,12 +206,14 @@ export default function ContactPage({ currentUser, onBackToHome }) {
         rawUsername: assignedStudent.username,
         email: assignedStudent.email || '',
         roleLabel: 'Przypisany student',
+        activityStatus: assignedStudent.activity_status || 'offline',
       });
     }
     messages.forEach((m) => {
-      const peerId = String(m.sender_id) === String(currentUser.id) ? m.recipient_id : m.sender_id;
-      const peerName =
-        String(m.sender_id) === String(currentUser.id) ? m.recipient_name : m.sender_name;
+      const isMine = String(m.sender_id) === String(currentUser.id);
+      const peerId = isMine ? m.recipient_id : m.sender_id;
+      const peerName = isMine ? m.recipient_name : m.sender_name;
+      const peerStatus = isMine ? m.recipient_status : m.sender_status;
       if (!map.has(String(peerId))) {
         map.set(String(peerId), {
           id: String(peerId),
@@ -217,6 +221,7 @@ export default function ContactPage({ currentUser, onBackToHome }) {
           rawUsername: peerName,
           email: '',
           roleLabel: 'Student',
+          activityStatus: peerStatus || 'offline',
         });
       }
     });
@@ -585,8 +590,9 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                               <BookOpen className="w-5 h-5" />
                             </div>
                             <div className="min-w-0">
-                              <div className="text-sm font-bold text-white truncate">
-                                {displayName}
+                              <div className="text-sm font-bold text-white flex items-center gap-2 min-w-0">
+                                <span className="truncate">{displayName}</span>
+                                <StatusDot status={t.activity_status} />
                               </div>
                               {displayName !== t.username && (
                                 <div className="text-[11px] text-slate-400 truncate">
@@ -677,7 +683,10 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                           <GraduationCap className="w-4 h-4 text-amber-400" />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-xs font-bold truncate">{c.username}</div>
+                          <div className="text-xs font-bold flex items-center gap-1.5 min-w-0">
+                            <span className="truncate">{c.username}</span>
+                            <StatusDot status={c.activityStatus} />
+                          </div>
                           {c.email ? (
                             <div className="text-[10px] text-slate-400 truncate">{c.email}</div>
                           ) : (
@@ -701,8 +710,9 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                     <div className="flex items-center gap-2 min-w-0">
                       <User className="w-4 h-4 text-amber-400 shrink-0" />
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-white truncate">
-                          {selectedContact.username}
+                        <div className="text-xs font-bold text-white flex items-center gap-2 min-w-0">
+                          <span className="truncate">{selectedContact.username}</span>
+                          <StatusDot status={selectedContact.activityStatus} />
                         </div>
                         {selectedContact.email && (
                           <a
