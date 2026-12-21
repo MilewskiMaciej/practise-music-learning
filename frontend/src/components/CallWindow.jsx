@@ -564,7 +564,7 @@ export default function CallWindow({ currentUser }) {
           stopMedia();
           setEndReason(
             remoteCall?.status === 'rejected'
-              ? 'Rozmówca odrzucił połączenie.'
+              ? 'Odrzucono połączenie'
               : remoteCall?.status === 'missed'
               ? 'Połączenie nieodebrane'
               : 'Rozmowa została zakończona.'

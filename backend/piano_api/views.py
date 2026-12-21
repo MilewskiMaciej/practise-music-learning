@@ -1046,12 +1046,14 @@ class TypingStatusView(APIView):
 
 
 def serialize_call(session):
+    caller_full_name = f"{session.caller.first_name} {session.caller.last_name}".strip()
+    callee_full_name = f"{session.callee.first_name} {session.callee.last_name}".strip()
     return {
         'call_id': session.call_id,
         'caller_id': session.caller.id,
-        'caller_name': session.caller.username,
+        'caller_name': caller_full_name or session.caller.username,
         'callee_id': session.callee.id,
-        'callee_name': session.callee.username,
+        'callee_name': callee_full_name or session.callee.username,
         'call_type': session.call_type,
         'status': session.status,
         'offer': session.offer,
