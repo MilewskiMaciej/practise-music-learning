@@ -78,6 +78,6 @@ cd frontend
 npm run dev
 ```
 
-#### Sposób 3: Przez hostowaną stronę
+### Sposób 3: Przez hostowaną stronę:
 Aplikacja internetowa jest hostowana pod stroną practise-music-learning.onrender.com. Należy po prostu wejść w link lub go wkleić w pasek URL.
 ---
