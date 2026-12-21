@@ -291,6 +291,15 @@ export default function ContactPage({ currentUser, onBackToHome }) {
     return [...serverMsgs, ...localPending];
   }, [messages, pendingMessages, currentUser, selectedPeerId]);
 
+  const latestMyMessageId = useMemo(() => {
+    for (let i = activeThread.length - 1; i >= 0; i -= 1) {
+      if (String(activeThread[i].sender_id) === String(currentUser?.id)) {
+        return activeThread[i].id;
+      }
+    }
+    return null;
+  }, [activeThread, currentUser?.id]);
+
   useEffect(() => {
     if (!currentUser?.id || !selectedPeerId) return;
     const markIfVisible = () => {
@@ -832,7 +841,7 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                                 hour: '2-digit',
                                 minute: '2-digit',
                               })}
-                              {isMine && (
+                              {isMine && (m._sending || !m.is_read || m.id === latestMyMessageId) && (
                                 <span
                                   className={
                                     m._sending
