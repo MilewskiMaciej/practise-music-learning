@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiUrl, appPath } from '../api';
-import StatusDot from './StatusDot';
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -865,7 +864,7 @@ export default function HomePage({
                   Kalendarz konsultacji z nauczycielem
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Wybierz dzień, nauczyciela oraz dostępną godzinę
+                  Wybierz dzień oraz dostępną godzinę
                 </p>
               </div>
             </div>
@@ -1168,13 +1167,6 @@ export default function HomePage({
                                 : `Nauczyciel: ${b.teacher_name
 }`}
                             </span>
-                            <StatusDot
-                              status={
-                                currentUser.role === 'teacher'
-                                  ? b.student_status
-                                  : b.teacher_status
-                              }
-                            />
                             {b.is_completed && (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                                 <CheckCircle2 className="w-3 h-3" />

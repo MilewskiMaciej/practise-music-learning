@@ -110,13 +110,13 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
     setSuccessMsg('');
 
     if (!selectedPdf) {
-      setError('Proszę wybrać plik PDF lub wideo MP4.');
+      setError('Proszę wybrać plik PDF lub MP4.');
       return;
     }
 
     const lowerSelectedName = selectedPdf.name.toLowerCase();
     if (!lowerSelectedName.endsWith('.pdf') && !lowerSelectedName.endsWith('.mp4')) {
-      setError('Dozwolone są wyłącznie pliki PDF (.pdf) oraz wideo MP4 (.mp4).');
+      setError('Dozwolone są wyłącznie pliki PDF (.pdf) oraz MP4 (.mp4).');
       return;
     }
 
@@ -206,7 +206,7 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
-                    Materiały dydaktyczne (PDF i wideo MP4)
+                    Materiały dydaktyczne (PDF i MP4)
                   </h2>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">
                     {currentUser.role === 'teacher' ? (
@@ -224,8 +224,8 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
                 </div>
                 <p className="text-xs text-slate-400 mt-0.5">
                   {currentUser.role === 'teacher'
-                    ? 'Przesyłaj materiały PDF oraz wideo MP4 z podziałem na kategorie oraz zarządzaj plikami.'
-                    : 'Wyszukuj, przeglądaj, odtwarzaj i pobieraj materiały PDF oraz wideo MP4 udostępnione przez nauczycieli.'}
+                    ? 'Przesyłaj materiały PDF oraz MP4 oraz zarządzaj plikami.'
+                    : 'Wyszukuj, przeglądaj, odtwarzaj i pobieraj materiały PDF oraz MP4 udostępnione przez nauczycieli.'}
                 </p>
               </div>
             </div>
@@ -318,7 +318,7 @@ export default function MaterialsPage({ currentUser, onBackToHome }) {
                       <FileText className="w-4 h-4 text-amber-400 shrink-0" />
                     )}
                     <span className="truncate">
-                      {selectedPdf ? selectedPdf.name : 'Wybierz plik PDF lub wideo MP4 (.pdf, .mp4)...'}
+                      {selectedPdf ? selectedPdf.name : 'Wybierz plik PDF lub MP4 (.pdf, .mp4)...'}
                     </span>
                     <input
                       id="materials-pdf-input"

@@ -538,13 +538,15 @@ class StudyMaterialDownloadView(APIView):
 
 
 def serialize_consultation(booking):
+    teacher_full_name = f"{booking.teacher.first_name} {booking.teacher.last_name}".strip()
+    student_full_name = f"{booking.student.first_name} {booking.student.last_name}".strip()
     return {
         'id': booking.id,
         'teacher_id': booking.teacher.id,
-        'teacher_name': booking.teacher.username,
+        'teacher_name': teacher_full_name or booking.teacher.username,
         'teacher_status': get_user_activity_status(booking.teacher),
         'student_id': booking.student.id,
-        'student_name': booking.student.username,
+        'student_name': student_full_name or booking.student.username,
         'student_status': get_user_activity_status(booking.student),
         'date': booking.date.isoformat() if hasattr(booking.date, 'isoformat') else str(booking.date),
         'time_slot': booking.time_slot,
@@ -910,6 +912,8 @@ def serialize_message(msg):
         'recipient_name': msg.recipient.username,
         'recipient_status': get_user_activity_status(msg.recipient),
         'content': msg.content,
+        'is_read': msg.is_read,
+        'read_at': msg.read_at.isoformat() if msg.read_at else None,
         'created_at': msg.created_at.isoformat() if hasattr(msg.created_at, 'isoformat') else str(msg.created_at),
     }
 
@@ -983,6 +987,23 @@ class DirectMessageListCreateView(APIView):
             },
             status=status.HTTP_201_CREATED,
         )
+
+
+class MarkMessagesReadView(APIView):
+    authentication_classes = []
+
+    def post(self, request):
+        reader_id = request.data.get('reader_id')
+        sender_id = request.data.get('sender_id')
+        if not reader_id or not sender_id:
+            return Response({'updated': 0}, status=status.HTTP_200_OK)
+
+        updated = DirectMessage.objects.filter(
+            sender_id=sender_id,
+            recipient_id=reader_id,
+            is_read=False,
+        ).update(is_read=True, read_at=timezone.now())
+        return Response({'updated': updated}, status=status.HTTP_200_OK)
 
 
 class TypingStatusView(APIView):

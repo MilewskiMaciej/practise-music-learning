@@ -25,6 +25,7 @@ export default function ContactPage({ currentUser, onBackToHome }) {
   const [assignmentLoaded, setAssignmentLoaded] = useState(false);
   const [assigningTeacherId, setAssigningTeacherId] = useState(null);
   const [messages, setMessages] = useState([]);
+  const [pendingMessages, setPendingMessages] = useState([]);
   const [selectedPeerId, setSelectedPeerId] = useState('');
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(false);
@@ -277,14 +278,63 @@ export default function ContactPage({ currentUser, onBackToHome }) {
 
   const activeThread = useMemo(() => {
     if (!selectedPeerId) return [];
-    return messages.filter(
+    const serverMsgs = messages.filter(
       (m) =>
         (String(m.sender_id) === String(currentUser.id) &&
           String(m.recipient_id) === String(selectedPeerId)) ||
         (String(m.sender_id) === String(selectedPeerId) &&
           String(m.recipient_id) === String(currentUser.id))
     );
-  }, [messages, currentUser, selectedPeerId]);
+    const localPending = pendingMessages.filter(
+      (m) => String(m.recipient_id) === String(selectedPeerId)
+    );
+    return [...serverMsgs, ...localPending];
+  }, [messages, pendingMessages, currentUser, selectedPeerId]);
+
+  useEffect(() => {
+    if (!currentUser?.id || !selectedPeerId) return;
+    const markIfVisible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      const hasUnreadFromPeer = messages.some(
+        (m) =>
+          String(m.sender_id) === String(selectedPeerId) &&
+          String(m.recipient_id) === String(currentUser.id) &&
+          !m.is_read
+      );
+      if (!hasUnreadFromPeer) return;
+      fetch(apiUrl('/api/messages/read/'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reader_id: currentUser.id,
+          sender_id: Number(selectedPeerId),
+        }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && data.updated > 0) {
+            setMessages((prev) =>
+              prev.map((m) =>
+                String(m.sender_id) === String(selectedPeerId) &&
+                String(m.recipient_id) === String(currentUser.id)
+                  ? { ...m, is_read: true }
+                  : m
+              )
+            );
+            notifyOtherTabs();
+          }
+        })
+        .catch(() => {});
+    };
+
+    markIfVisible();
+    window.addEventListener('focus', markIfVisible);
+    document.addEventListener('visibilitychange', markIfVisible);
+    return () => {
+      window.removeEventListener('focus', markIfVisible);
+      document.removeEventListener('visibilitychange', markIfVisible);
+    };
+  }, [currentUser?.id, selectedPeerId, messages, notifyOtherTabs]);
 
   const sendTypingStatus = useCallback(
     (isTyping, targetPeerId = selectedPeerRef.current) => {
@@ -423,7 +473,8 @@ export default function ContactPage({ currentUser, onBackToHome }) {
   const handleSend = async (e) => {
     e.preventDefault();
     setError('');
-    if (!draft.trim() || !selectedPeerId || !currentUser) return;
+    const trimmed = draft.trim();
+    if (!trimmed || !selectedPeerId || !currentUser) return;
 
     if (typingTimeoutRef.current) {
       clearTimeout(typingTimeoutRef.current);
@@ -431,6 +482,19 @@ export default function ContactPage({ currentUser, onBackToHome }) {
     lastTypingPingRef.current = 0;
     sendTypingStatus(false);
 
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const optimisticMsg = {
+      id: tempId,
+      sender_id: currentUser.id,
+      recipient_id: Number(selectedPeerId),
+      content: trimmed,
+      created_at: new Date().toISOString(),
+      is_read: false,
+      _sending: true,
+    };
+
+    setPendingMessages((prev) => [...prev, optimisticMsg]);
+    setDraft('');
     setSending(true);
     try {
       const res = await fetch(apiUrl('/api/messages/'), {
@@ -439,7 +503,7 @@ export default function ContactPage({ currentUser, onBackToHome }) {
         body: JSON.stringify({
           sender_id: currentUser.id,
           recipient_id: Number(selectedPeerId),
-          content: draft.trim(),
+          content: trimmed,
         }),
       });
 
@@ -449,19 +513,23 @@ export default function ContactPage({ currentUser, onBackToHome }) {
       } catch {}
 
       if (!res.ok) {
+        setPendingMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setDraft(trimmed);
         setError(data.error || `Błąd wysyłania wiadomości (${res.status
 }).`);
         setSending(false);
         return;
       }
 
+      setPendingMessages((prev) => prev.filter((m) => m.id !== tempId));
       if (data.data) {
         setMessages((prev) => [...prev, data.data]);
       }
-      setDraft('');
       notifyOtherTabs();
       fetchData({ silent: true });
     } catch {
+      setPendingMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setDraft(trimmed);
       setError('Brak połączenia z serwerem.');
     } finally {
       setSending(false);
@@ -764,6 +832,24 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                                 hour: '2-digit',
                                 minute: '2-digit',
                               })}
+                              {isMine && (
+                                <span
+                                  className={
+                                    m._sending
+                                      ? ' text-amber-400'
+                                      : m.is_read
+                                      ? ' text-emerald-400'
+                                      : ' text-slate-400'
+                                  }
+                                >
+                                  {' • '}
+                                  {m._sending
+                                    ? 'Wysyłanie...'
+                                    : m.is_read
+                                    ? 'Przeczytano'
+                                    : 'Wysłano'}
+                                </span>
+                              )}
                             </span>
                           </div>
                         );
