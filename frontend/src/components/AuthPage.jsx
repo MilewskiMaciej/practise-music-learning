@@ -254,9 +254,6 @@ export default function AuthPage({ currentUser, onAuthSuccess, onLogout, onBackH
                     </>
                   )}
                 </span>
-                {currentUser.email && (
-                  <p className="text-xs text-slate-400">{currentUser.email}</p>
-                )}
               </div>
 
               {error && (

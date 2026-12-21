@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { apiUrl, appPath } from '../api';
 import StatusDot from './StatusDot';
 import {
-  Mail,
   Send,
   ArrowLeft,
   User,
@@ -599,11 +598,6 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                                   @{t.username}
                                 </div>
                               )}
-                              {t.email && (
-                                <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                                  {t.email}
-                                </div>
-                              )}
                             </div>
                           </div>
 
@@ -687,11 +681,6 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                             <span className="truncate">{c.username}</span>
                             <StatusDot status={c.activityStatus} />
                           </div>
-                          {c.email ? (
-                            <div className="text-[10px] text-slate-400 truncate">{c.email}</div>
-                          ) : (
-                            <div className="text-[10px] text-slate-400 truncate">{c.roleLabel}</div>
-                          )}
                         </div>
                       </button>
                     );
@@ -714,15 +703,6 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                           <span className="truncate">{selectedContact.username}</span>
                           <StatusDot status={selectedContact.activityStatus} />
                         </div>
-                        {selectedContact.email && (
-                          <a
-                            href={`mailto:${selectedContact.email}`}
-                            className="inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-amber-400 transition-colors"
-                          >
-                            <Mail className="w-3 h-3" />
-                            <span>{selectedContact.email}</span>
-                          </a>
-                        )}
                       </div>
                     </div>
 
@@ -773,7 +753,7 @@ export default function ContactPage({ currentUser, onBackToHome }) {
                               <p className="whitespace-pre-wrap break-words">{m.content}</p>
                             </div>
                             <span className="text-[10px] text-slate-500 mt-1 px-1 font-mono">
-                              {isMine ? 'Ty' : m.sender_name} •{' '}
+                              {isMine ? 'Ty • ' : ''}
                               {new Date(m.created_at).toLocaleTimeString('pl-PL', {
                                 hour: '2-digit',
                                 minute: '2-digit',
