@@ -292,12 +292,9 @@ export default function ContactPage({ currentUser, onBackToHome }) {
   }, [messages, pendingMessages, currentUser, selectedPeerId]);
 
   const latestMyMessageId = useMemo(() => {
-    for (let i = activeThread.length - 1; i >= 0; i -= 1) {
-      if (String(activeThread[i].sender_id) === String(currentUser?.id)) {
-        return activeThread[i].id;
-      }
-    }
-    return null;
+    if (activeThread.length === 0) return null;
+    const last = activeThread[activeThread.length - 1];
+    return String(last.sender_id) === String(currentUser?.id) ? last.id : null;
   }, [activeThread, currentUser?.id]);
 
   useEffect(() => {
