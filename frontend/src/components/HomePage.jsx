@@ -642,7 +642,7 @@ export default function HomePage({
               Witaj w <span className="text-amber-400">Practice Music Learning</span>
             </h1>
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl mx-auto">
-              Interaktywna platforma do nauki gry na pianinie. Ćwicz na wirtualnej 2-oktawowej klawiaturze, korzystaj z materiałów dydaktycznych PDF przygotowanych przez nauczycieli oraz rezerwuj indywidualne konsultacje.
+              Interaktywna platforma do nauki gry na pianinie. Ćwicz na wirtualnej 2-oktawowej klawiaturze, korzystaj z materiałów dydaktycznych przygotowanych przez nauczycieli oraz rezerwuj indywidualne konsultacje.
             </p>
           </div>
 

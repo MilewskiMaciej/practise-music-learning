@@ -120,17 +120,17 @@ export default function NexusControls({ volume, setVolume }) {
         <div
           ref={dialVolRef}
           className="w-[52px] h-[52px] flex items-center justify-center cursor-pointer select-none"
-          title="Drag vertically to adjust volume"
+          title="Przeciągnij w pionie, aby zmienić głośność"
         />
         <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 mt-0.5 flex items-center gap-1 select-none">
-          <Volume2 className="w-3 h-3" /> Vol {Math.round(volume * 100)}%
+          <Volume2 className="w-3 h-3" /> Głośność {Math.round(volume * 100)}%
         </span>
       </div>
 
       <div className="flex flex-col items-center">
         <div className="flex items-center gap-1 text-[9px] font-mono text-slate-400 mb-1 select-none">
           <Activity className="w-2.5 h-2.5 text-amber-400 animate-pulse" />
-          <span>OSCILLOSCOPE</span>
+          <span>OSCYLOSKOP</span>
         </div>
         <canvas
           ref={canvasRef}

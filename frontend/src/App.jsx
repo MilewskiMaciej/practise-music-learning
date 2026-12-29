@@ -640,29 +640,29 @@ export default function App() {
 
           <div className="w-full max-w-4xl space-y-1.5">
             <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1">
-              Guide
+              Skróty klawiszowe
             </div>
             <div className="w-full bg-slate-900/60 border border-slate-800 rounded-xl p-4 text-xs backdrop-blur-sm">
               <div className="flex flex-wrap items-center justify-between gap-4 text-slate-400">
 
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-slate-200">Lower Octave:</span>
+                  <span className="font-bold text-slate-200">Dolna oktawa:</span>
                   <span className="font-mono text-amber-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
                     Z X C V B N M
                   </span>
-                  <span className="text-[10px] text-slate-500">(Black: S D G H J)</span>
+                  <span className="text-[10px] text-slate-500">(Czarne: S D G H J)</span>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-slate-200">Upper Octave:</span>
+                  <span className="font-bold text-slate-200">Górna oktawa:</span>
                   <span className="font-mono text-amber-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
                     Q W E R T Y U I
                   </span>
-                  <span className="text-[10px] text-slate-500">(Black: 2 3 5 6 7)</span>
+                  <span className="text-[10px] text-slate-500">(Czarne: 2 3 5 6 7)</span>
                 </div>
 
                 <div className="flex items-center gap-2 text-[11px]">
-                  <span className="font-bold text-slate-300">Octave Shift:</span>
+                  <span className="font-bold text-slate-300">Zmiana oktawy:</span>
                   <kbd className="px-1.5 py-0.5 bg-slate-800 text-amber-400 rounded border border-slate-700 font-mono text-[10px]">
                     [
                   </kbd>

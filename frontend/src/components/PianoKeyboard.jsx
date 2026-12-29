@@ -59,7 +59,7 @@ export default function PianoKeyboard({
   useEffect(() => {
     const updateDimensions = () => {
       if (containerRef.current) {
-        const firstWhiteKey = containerRef.current.querySelector('[aria-label^="White key"]');
+        const firstWhiteKey = containerRef.current.querySelector('[aria-label^="Biały klawisz"]');
         if (firstWhiteKey) {
           setWhiteKeyWidth(firstWhiteKey.getBoundingClientRect().width);
         }
@@ -170,7 +170,7 @@ export default function PianoKeyboard({
 
           <div className="flex items-center gap-2">
             <span className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-              <Music className="w-3.5 h-3.5 text-amber-400" /> Octave:
+              <Music className="w-3.5 h-3.5 text-amber-400" /> Oktawa:
             </span>
             <div className="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5 shadow-inner">
               <button
@@ -178,7 +178,7 @@ export default function PianoKeyboard({
                 onClick={() => setBaseOctave((prev) => Math.max(1, prev - 1))}
                 disabled={baseOctave <= 1}
                 className="p-1 hover:bg-slate-800 disabled:opacity-30 rounded text-slate-300 cursor-pointer transition-colors"
-                title="Lower octave ([ key)"
+                title="Niższa oktawa (klawisz [)"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -190,7 +190,7 @@ export default function PianoKeyboard({
                 onClick={() => setBaseOctave((prev) => Math.min(6, prev + 1))}
                 disabled={baseOctave >= 6}
                 className="p-1 hover:bg-slate-800 disabled:opacity-30 rounded text-slate-300 cursor-pointer transition-colors"
-                title="Raise octave (] key)"
+                title="Wyższa oktawa (klawisz ])"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -208,8 +208,8 @@ export default function PianoKeyboard({
               title={
                 isCallActive
                   ? consultationMode
-                    ? 'Wyłącz Consultation Mode'
-                    : 'Włącz Consultation Mode'
+                    ? 'Wyłącz Tryb konsultacji'
+                    : 'Włącz Tryb konsultacji'
                   : 'Dostępne dopiero podczas aktywnej rozmowy nauczyciela ze studentem'
               }
               className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-[11px] font-bold transition-all ${
@@ -221,7 +221,7 @@ export default function PianoKeyboard({
               }`}
             >
               <Radio className={`w-3.5 h-3.5 ${consultationMode && isCallActive ? 'animate-pulse text-emerald-400' : ''}`} />
-              <span>Consultation Mode</span>
+              <span>Tryb konsultacji</span>
               {consultationMode && isCallActive && (
                 <span className="w-2 h-2 rounded-full bg-emerald-400" />
               )}

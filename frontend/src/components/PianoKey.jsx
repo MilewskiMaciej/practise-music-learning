@@ -42,7 +42,7 @@ export default function PianoKey({
       <button
         type="button"
         data-pitch={pitch}
-        aria-label={`Black key ${pitch
+        aria-label={`Czarny klawisz ${pitch
 }`}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
@@ -79,7 +79,7 @@ export default function PianoKey({
     <button
       type="button"
       data-pitch={pitch}
-      aria-label={`White key ${pitch
+      aria-label={`Biały klawisz ${pitch
 }`}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
