@@ -26,15 +26,6 @@ from .views import (
     EndCallView,
     CallPianoStateView,
     FigmaTokensView,
-    CreateRoomView,
-    RoomDetailView,
-    JoinRoomAnswerView,
-    AddCandidateView,
-    ResetRoomView,
-    RecordingListCreateView,
-    RecordingDetailView,
-    ExportRecordingView,
-    PresetListCreateView
 )
 
 urlpatterns = [
@@ -64,16 +55,4 @@ urlpatterns = [
     path('calls/<str:call_id>/end/', EndCallView.as_view(), name='call-end'),
     path('calls/<str:call_id>/piano/', CallPianoStateView.as_view(), name='call-piano'),
     path('figma-tokens/', FigmaTokensView.as_view(), name='figma-tokens'),
-    
-    path('rooms/create/', CreateRoomView.as_view(), name='create-room'),
-    path('rooms/<str:room_code>/', RoomDetailView.as_view(), name='room-detail'),
-    path('rooms/<str:room_code>/answer/', JoinRoomAnswerView.as_view(), name='room-answer'),
-    path('rooms/<str:room_code>/candidate/', AddCandidateView.as_view(), name='add-candidate'),
-    path('rooms/<str:room_code>/reset/', ResetRoomView.as_view(), name='reset-room'),
-    
-    path('recordings/', RecordingListCreateView.as_view(), name='recording-list-create'),
-    path('recordings/<uuid:pk>/', RecordingDetailView.as_view(), name='recording-detail'),
-    path('recordings/<uuid:pk>/export/', ExportRecordingView.as_view(), name='recording-export'),
-    
-    path('presets/', PresetListCreateView.as_view(), name='preset-list-create'),
 ]

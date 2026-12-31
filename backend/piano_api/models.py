@@ -1,6 +1,5 @@
 from django.db import models
 from django.contrib.auth.models import User
-import uuid
 
 
 class UserProfile(models.Model):
@@ -107,75 +106,4 @@ class CallSession(models.Model):
 
     def __str__(self):
         return f"Call {self.call_id} ({self.caller.username} -> {self.callee.username}, {self.status})"
-
-
-class JamRoom(models.Model):
-    room_code = models.CharField(max_length=32, unique=True, db_index=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-    host_name = models.CharField(max_length=64, default="Host Pianist")
-    guest_name = models.CharField(max_length=64, blank=True, default="")
-    
-    host_offer = models.JSONField(null=True, blank=True)
-    guest_answer = models.JSONField(null=True, blank=True)
-    
-    host_candidates = models.JSONField(default=list, blank=True)
-    guest_candidates = models.JSONField(default=list, blank=True)
-    
-    is_active = models.BooleanField(default=True)
-
-    def __str__(self):
-        return f"JamRoom {self.room_code} (Active: {self.is_active})"
-
-
-class PerformanceRecording(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    title = models.CharField(max_length=120, default="Untitled Melody")
-    performer = models.CharField(max_length=80, default="Anonymous Pianist")
-    preset_name = models.CharField(max_length=60, default="Concert Grand")
-    tempo = models.IntegerField(default=120)
-    duration_seconds = models.FloatField(default=0.0)
-    
-    notes_data = models.JSONField(default=list)
-    
-    total_notes = models.IntegerField(default=0)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ['-created_at']
-
-    def save(self, *args, **kwargs):
-        if self.notes_data and isinstance(self.notes_data, list):
-            self.total_notes = len(self.notes_data)
-        super().save(*args, **kwargs)
-
-    def __str__(self):
-        return f"{self.title} by {self.performer} ({self.total_notes} notes)"
-
-
-class SynthPreset(models.Model):
-    name = models.CharField(max_length=80, unique=True)
-    description = models.CharField(max_length=200, blank=True, default="")
-    synth_type = models.CharField(max_length=40, default="PolySynth")
-    oscillator_type = models.CharField(max_length=40, default="triangle")
-    
-    attack = models.FloatField(default=0.005)
-    decay = models.FloatField(default=1.2)
-    sustain = models.FloatField(default=0.3)
-    release = models.FloatField(default=1.4)
-    
-    filter_cutoff = models.FloatField(default=4000.0)
-    reverb_wet = models.FloatField(default=0.35)
-    chorus_wet = models.FloatField(default=0.15)
-    distortion_wet = models.FloatField(default=0.0)
-    volume = models.FloatField(default=-4.0)
-    
-    is_builtin = models.BooleanField(default=False)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ['-is_builtin', 'name']
-
-    def __str__(self):
-        return f"{self.name} ({self.synth_type})"
 
